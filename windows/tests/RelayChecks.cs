@@ -178,8 +178,15 @@ internal static class RelayChecks
               "bounded reader rejects header blocks over 8 KB");
         TimeSpan quietTime;
         Check(QuietHoursText.TryParse("22:00", out quietTime) && quietTime == new TimeSpan(22, 0, 0), "quiet hours accept 24-hour HH:mm");
-        Check(QuietHoursText.TryParse(" 7:05 ", out quietTime) && QuietHoursText.Format(quietTime) == "07:05", "quiet hours accept H:mm and format as HH:mm");
-        Check(!QuietHoursText.TryParse("24:00", out quietTime) && !QuietHoursText.TryParse("7pm", out quietTime), "quiet hours reject out-of-range or non-24-hour text");
+        Check(QuietHoursText.TryParse(" 7:05 ", out quietTime) && QuietHoursText.Format(quietTime) == "7:05 AM", "quiet hours accept H:mm and display 12-hour time");
+        Check(QuietHoursText.Format(new TimeSpan(22, 0, 0)) == "10:00 PM" && QuietHoursText.Format(TimeSpan.Zero) == "12:00 AM", "quiet hours display evening and midnight in 12-hour time");
+        Check(QuietHoursText.TryParse("10:00 PM", out quietTime) && quietTime == new TimeSpan(22, 0, 0) &&
+              QuietHoursText.TryParse("7pm", out quietTime) && quietTime == new TimeSpan(19, 0, 0) &&
+              QuietHoursText.TryParse("12:30 am", out quietTime) && quietTime == new TimeSpan(0, 30, 0) &&
+              QuietHoursText.TryParse(QuietHoursText.Format(new TimeSpan(13, 45, 0)), out quietTime) && quietTime == new TimeSpan(13, 45, 0),
+              "quiet hours accept 12-hour text and round-trip what they display");
+        Check(!QuietHoursText.TryParse("24:00", out quietTime) && !QuietHoursText.TryParse("13:00 PM", out quietTime) && !QuietHoursText.TryParse("noon", out quietTime),
+              "quiet hours reject out-of-range or unreadable text");
         Check(StatusToneClassifier.Classify("Listening on TCP 8765") == StatusTone.Success, "listener status is shown as healthy");
         Check(StatusToneClassifier.Classify("Rejected a request from the Mac: bad signature.") == StatusTone.Destructive, "rejections are shown as errors");
         Check(StatusToneClassifier.Classify("TLS listener unavailable; HTTP remains available.") == StatusTone.Warning, "degraded TLS is shown as a warning");

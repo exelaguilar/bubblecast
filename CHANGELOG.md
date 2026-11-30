@@ -5,6 +5,11 @@
 ### Changed
 
 - **Message previews are off on a new install**, as the README always promised. An existing Mac keeps the choice it already has. A missing `previews` value in shared settings now means off on both sides.
+- **Refreshed look on Windows, in Setup, and on the Mac.** One shared set of colors, spacing, control sizes and text sizes, with a teal accent and slightly tinted surfaces. Body text is 14 px. Setup uses the same header, cards and footer as Settings, keeps Install and Cancel visible on short screens, and shows errors in a notice instead of a pop-up.
+- **Appearance choice:** Advanced now offers System, Light or Dark on both platforms.
+- **Windows:** feedback such as "Settings saved" and invalid entries appears as a toast in the window's bottom-right corner, and the invalid field is outlined. Confirmations and the uninstaller use styled dialogs instead of Windows message boxes. Quiet hours show 12-hour times such as 10:00 PM; 24-hour entries still work. Settings and Setup scroll with a slim, rounded scroll bar in the app's colors.
+- **Mac:** buttons show an accent focus ring when reached with the keyboard.
+- "Include associated-message rows" is now **Reactions and similar events**, and Mac's "Use pinned TLS" is **Encrypted connection (TLS)**.
 
 ### Fixed
 

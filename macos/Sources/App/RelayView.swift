@@ -1,45 +1,7 @@
 import AppKit
 import SwiftUI
 
-// MARK: - Design tokens
-
-/// Neutral light/dark palette modeled on shadcn/ui's zinc theme. Every color
-/// resolves against the current NSAppearance, so the window follows the
-/// system light/dark setting without a restart.
-private enum RelayTheme {
-    static let page = dynamic(light: 0xFAFAFA, dark: 0x09090B)
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x111113)
-    static let muted = dynamic(light: 0xF4F4F5, dark: 0x1C1C1F)
-    static let border = dynamic(light: 0xE4E4E7, dark: 0x27272A)
-    static let input = dynamic(light: 0xD4D4D8, dark: 0x3F3F46)
-    static let ring = dynamic(light: 0xA1A1AA, dark: 0x71717A)
-    static let foreground = dynamic(light: 0x09090B, dark: 0xFAFAFA)
-    static let mutedForeground = dynamic(light: 0x71717A, dark: 0xA1A1AA)
-    static let primary = dynamic(light: 0x18181B, dark: 0xFAFAFA)
-    static let primaryForeground = dynamic(light: 0xFAFAFA, dark: 0x18181B)
-    // Light values are dark enough for 4.5:1 contrast as small text on white (they match Windows).
-    static let success = dynamic(light: 0x15803D, dark: 0x4ADE80)
-    static let warning = dynamic(light: 0xB45309, dark: 0xFBBF24)
-    static let destructive = dynamic(light: 0xB91C1C, dark: 0xF87171)
-
-    static let cardRadius: CGFloat = 10
-    static let controlRadius: CGFloat = 6
-
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        let lightColor = rgb(light)
-        let darkColor = rgb(dark)
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? darkColor : lightColor
-        })
-    }
-
-    private static func rgb(_ hex: UInt32) -> NSColor {
-        NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
-                green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255,
-                alpha: 1)
-    }
-}
+// Colors, spacing, control heights, radii and type sizes come from DesignTokens.swift.
 
 private extension RelayStatusLevel {
     var tint: Color {
@@ -65,9 +27,14 @@ struct RelayView: View {
     @ObservedObject var model: RelayModel
     @State private var advancedExpanded = false
     @FocusState private var focusedField: Field?
+    @AppStorage("appearance") private var appearanceRaw = AppearanceChoice.system.rawValue
 
     private enum Field: Hashable {
         case address, token, fingerprint, overrides
+    }
+
+    private var appearance: AppearanceChoice {
+        AppearanceChoice(rawValue: appearanceRaw) ?? .system
     }
 
     var body: some View {
@@ -75,66 +42,78 @@ struct RelayView: View {
             header
             Hairline()
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Space.s16) {
                     statusCard
                     pairingCard
                     alertContentCard
                     quietCard
                     advancedCard
                 }
-                .padding(16)
+                .padding(Space.s16)
             }
             Hairline()
             footer
         }
-        .frame(width: 460, height: 680)
+        .frame(width: 520, height: windowHeight)
         .background(RelayTheme.page)
         .foregroundStyle(RelayTheme.foreground)
+        .font(TypeScale.body)
+        .tint(RelayTheme.accent)
+        .preferredColorScheme(appearance.colorScheme)
+    }
+
+    /// Tall enough to show most settings without scrolling, but never taller than the screen.
+    private var windowHeight: CGFloat {
+        let available = (NSScreen.main?.visibleFrame.height ?? 800) - Space.s32
+        return max(480, min(760, available))
     }
 
     // MARK: Header and footer
 
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.s12) {
             // The Bubblecast app icon (macos/Resources/AppIcon-1024.png). Its artwork includes
-            // Apple's icon-grid margin, so the frame is a little larger than the visible tile.
+            // Apple's icon-grid margin, so the frame is a little larger than the visible 32 px tile.
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 42, height: 42)
-                .padding(-4)
+                .frame(width: 40, height: 40)
+                .padding(-Space.s4)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text("Bubblecast")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(TypeScale.section)
                 Text("Mac → Windows notifications")
-                    .font(.system(size: 12))
+                    .font(TypeScale.secondary)
                     .foregroundStyle(RelayTheme.mutedForeground)
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: Space.s8)
 
             StatusBadge(text: connectionBadgeText, level: model.windowsHealthLevel)
                 .accessibilityLabel("Windows connection: \(connectionBadgeText)")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(.horizontal, Space.s16)
+        .padding(.vertical, Space.s16)
+        .background(RelayTheme.chrome)
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s8) {
             Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
-                .buttonStyle(RelayButtonStyle(kind: .ghost))
+                .buttonStyle(RelayButtonStyle(kind: .secondary, size: .standard))
 
-            Spacer(minLength: 4)
+            Spacer(minLength: Space.s4)
 
             if model.hasUnsavedChanges {
-                HStack(spacing: 6) {
-                    Circle().fill(RelayTheme.warning).frame(width: 6, height: 6)
+                HStack(spacing: Space.s8) {
+                    Image(systemName: "pencil.circle.fill")
+                        .foregroundStyle(RelayTheme.warning)
+                        .accessibilityHidden(true)
                     Text("Unsaved changes")
-                        .font(.system(size: 12))
+                        .font(TypeScale.secondary)
                         .foregroundStyle(RelayTheme.mutedForeground)
                         .lineLimit(1)
                 }
@@ -142,24 +121,25 @@ struct RelayView: View {
             }
 
             Button("Send test") { model.sendTest() }
-                .buttonStyle(RelayButtonStyle(kind: .secondary))
+                .buttonStyle(RelayButtonStyle(kind: .secondary, size: .standard))
                 .help("Saves settings, then asks Windows to show a test notification")
 
             Button("Save") { model.saveSettings() }
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(RelayButtonStyle(kind: .primary))
+                .buttonStyle(RelayButtonStyle(kind: .primary, size: .standard))
                 .accessibilityLabel("Save settings")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(RelayTheme.card)
+        .padding(.horizontal, Space.s16)
+        .padding(.vertical, Space.s12)
+        .frame(maxWidth: .infinity)
+        .background(RelayTheme.chrome)
     }
 
     // MARK: Sections
 
     private var statusCard: some View {
         SectionCard("Status", systemImage: "waveform.path.ecg") {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s8) {
                 StatusCallout(title: "Windows",
                               message: model.windowsHealth,
                               level: model.windowsHealthLevel,
@@ -177,16 +157,18 @@ struct RelayView: View {
                     Text(model.lastSuccessfulNotification.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Never")
                         .monospacedDigit()
                 }
-                .font(.system(size: 12))
-                .padding(.top, 2)
+                .font(TypeScale.secondary)
+                .padding(.top, Space.s4)
                 .accessibilityElement(children: .combine)
             }
         }
     }
 
     private var pairingCard: some View {
-        SectionCard("Pairing", subtitle: "Copy these values from Settings on the Windows PC.", systemImage: "network") {
-            VStack(alignment: .leading, spacing: 14) {
+        SectionCard("Pairing",
+                    subtitle: "Copy these values from Settings on the Windows PC. Requests are signed; attachments are never sent.",
+                    systemImage: "network") {
+            VStack(alignment: .leading, spacing: Space.s16) {
                 FormField(label: "Windows PC address",
                           help: addressHelp,
                           error: addressErrorText) {
@@ -210,28 +192,19 @@ struct RelayView: View {
 
                 Hairline()
 
-                SwitchRow(title: "Use pinned TLS",
-                          detail: "Encrypts alerts on TCP port 8766. HTTP on port 8765 remains available when this is off.",
+                SwitchRow(title: "Encrypted connection (TLS)",
+                          detail: "Encrypts alerts on TCP port 8766 and pins the Windows certificate. HTTP on port 8765 remains available when this is off.",
                           isOn: $model.useTLS)
 
                 FormField(label: "Windows certificate fingerprint (SHA-256)",
                           help: "Leave it blank and click Save to learn it from Windows, then check it matches the fingerprint Windows shows. You can also paste it.") {
                     TextField("64 hexadecimal characters", text: $model.tlsCertificateFingerprint)
-                        .font(.system(size: 12, design: .monospaced))
                         .focused($focusedField, equals: .fingerprint)
                         .modifier(InputChrome(isFocused: focusedField == .fingerprint, isDisabled: !model.useTLS, monospaced: true))
                         .disabled(!model.useTLS)
                         .accessibilityLabel("Windows TLS SHA-256 certificate fingerprint")
                 }
                 .opacity(model.useTLS ? 1 : 0.6)
-
-                Label {
-                    Text("Signed requests authenticate the relay. Attachments are never sent.")
-                } icon: {
-                    Image(systemName: "lock.fill")
-                }
-                .font(.system(size: 11))
-                .foregroundStyle(RelayTheme.mutedForeground)
             }
         }
     }
@@ -239,7 +212,7 @@ struct RelayView: View {
     // The same two groups as the Mac page in Bubblecast for Windows, which edits these settings too.
     private var alertContentCard: some View {
         SectionCard("What alerts show", subtitle: "Chosen here before anything is sent. You can also change these in Bubblecast on Windows.", systemImage: "bell.badge") {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Space.s12) {
                 SwitchRow(title: "Sender contact name",
                           detail: "Look up the sender in Contacts.",
                           isOn: $model.includeSenderNames)
@@ -248,15 +221,16 @@ struct RelayView: View {
                           detail: "Off by default. Sends message text to the PC, where it may appear in Windows notification history.",
                           isOn: $model.includeMessagePreviews)
                 Hairline()
-                SwitchRow(title: "Include associated-message rows",
-                          detail: "May include reactions. Apple doesn't document these types; rows without text get a generic label.",
+                SwitchRow(title: "Reactions and similar events",
+                          detail: "May include reactions. Apple doesn't document these events; their alerts use a generic label.",
                           isOn: $model.notifyForReactions)
+                Hairline()
                 Label {
                     Text(model.sharingStatus)
                 } icon: {
                     Image(systemName: "arrow.triangle.2.circlepath")
                 }
-                .font(.system(size: 11))
+                .font(TypeScale.secondary)
                 .foregroundStyle(RelayTheme.mutedForeground)
                 .accessibilityLabel("Settings sharing: \(model.sharingStatus)")
             }
@@ -265,7 +239,7 @@ struct RelayView: View {
 
     private var quietCard: some View {
         SectionCard("When to stay quiet", subtitle: "Skipped messages are never sent to Windows.", systemImage: "moon") {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Space.s12) {
                 SwitchRow(title: "Skip messages I've already read",
                           detail: "Checked just before sending, so it mostly catches messages that waited while Windows was unreachable. A conversation left open in Messages on this Mac counts as read.",
                           isOn: $model.skipReadMessages)
@@ -289,23 +263,23 @@ struct RelayView: View {
         }
     }
 
-    /// A compact "label … N min [stepper]" row on a muted background.
+    /// A compact "label … N min [stepper]" row on a soft background, one standard control tall.
     private func minutesRow(label: String, value: Binding<Int>, range: ClosedRange<Int>, accessibility: String) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s8) {
             Text(label)
-                .font(.system(size: 12))
+                .font(TypeScale.secondary)
                 .foregroundStyle(RelayTheme.mutedForeground)
             Spacer()
             Text("\(value.wrappedValue) min")
-                .font(.system(size: 12, weight: .medium))
+                .font(TypeScale.secondaryStrong)
                 .monospacedDigit()
             Stepper(accessibility, value: value, in: range)
                 .labelsHidden()
                 .controlSize(.small)
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 10)
-        .background(RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous).fill(RelayTheme.muted))
+        .padding(.horizontal, Space.s12)
+        .frame(minHeight: ControlHeight.standard)
+        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(RelayTheme.panelSoft))
     }
 
     private var advancedCard: some View {
@@ -313,25 +287,25 @@ struct RelayView: View {
             Button {
                 withAnimation(.easeOut(duration: 0.15)) { advancedExpanded.toggle() }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s8) {
                     Image(systemName: "slider.horizontal.3")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(TypeScale.secondaryStrong)
                         .foregroundStyle(RelayTheme.mutedForeground)
                         .frame(width: 16)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text("Advanced")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("Name overrides, login item, and diagnostics")
-                            .font(.system(size: 11))
+                            .font(TypeScale.bodyStrong)
+                        Text("Appearance, name overrides, login item, and diagnostics")
+                            .font(TypeScale.secondary)
                             .foregroundStyle(RelayTheme.mutedForeground)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(TypeScale.secondaryStrong)
                         .foregroundStyle(RelayTheme.mutedForeground)
                         .rotationEffect(.degrees(advancedExpanded ? 90 : 0))
                 }
-                .padding(16)
+                .padding(Space.s16)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -340,15 +314,36 @@ struct RelayView: View {
 
             if advancedExpanded {
                 Hairline()
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Space.s16) {
+                    HStack(spacing: Space.s12) {
+                        VStack(alignment: .leading, spacing: Space.s4) {
+                            Text("Appearance")
+                                .font(TypeScale.bodyStrong)
+                            Text("Follow macOS, or always use light or dark.")
+                                .font(TypeScale.secondary)
+                                .foregroundStyle(RelayTheme.mutedForeground)
+                        }
+                        Spacer(minLength: Space.s8)
+                        Picker("Appearance", selection: $appearanceRaw) {
+                            ForEach(AppearanceChoice.allCases) { choice in
+                                Text(choice.label).tag(choice.rawValue)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+
+                    Hairline()
+
                     FormField(label: "Sender name overrides",
                               help: "One per line: address = name. Used before Contacts.") {
                         TextEditor(text: $model.senderNameOverrides)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(TypeScale.mono)
                             .scrollContentBackground(.hidden)
                             .focused($focusedField, equals: .overrides)
-                            .frame(height: 76)
-                            .modifier(InputChrome(isFocused: focusedField == .overrides, verticalPadding: 4))
+                            .frame(height: 80)
+                            .modifier(InputChrome(isFocused: focusedField == .overrides, monospaced: true, multiline: true))
                             .accessibilityLabel("Sender name overrides")
                     }
 
@@ -361,20 +356,20 @@ struct RelayView: View {
                                 set: { model.setOpenAtLogin($0) }
                               ))
                     if model.loginItemStatus.contains("Approval needed") {
-                        Button("Open Login Items settings…") { model.openLoginItemsSettings() }
-                            .buttonStyle(RelayButtonStyle(kind: .secondary))
+                        Button("Open Login Items settings") { model.openLoginItemsSettings() }
+                            .buttonStyle(RelayButtonStyle(kind: .secondary, size: .compact))
                     }
                     Text("A headless VM also needs automatic login, or a manual login after reboot, because Messages and privacy permissions belong to the user session.")
-                        .font(.system(size: 11))
+                        .font(TypeScale.secondary)
                         .foregroundStyle(RelayTheme.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Hairline()
 
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Space.s8) {
                         Text("Diagnostics")
-                            .font(.system(size: 12, weight: .medium))
-                        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
+                            .font(TypeScale.bodyStrong)
+                        Grid(alignment: .leading, horizontalSpacing: Space.s12, verticalSpacing: Space.s4) {
                             diagnosticRow("Suppressed old/undated", "\(model.suppressedOldMessageCount)")
                             diagnosticRow("Duplicates", "\(model.duplicateMessageCount)")
                             diagnosticRow("Skipped as seen", "\(model.skippedSeenCount)")
@@ -383,16 +378,18 @@ struct RelayView: View {
                             diagnosticRow("Timestamp units", model.timestampUnitSummary)
                             diagnosticRow("Contact lookup", model.contactLookupSummary)
                         }
-                        HStack(spacing: 8) {
+                        // Actions on the right side by side; Reset at the far right.
+                        HStack(spacing: Space.s8) {
+                            Spacer()
                             Button("Copy privacy-safe diagnostics") { model.copyDiagnostics() }
-                                .buttonStyle(RelayButtonStyle(kind: .secondary))
+                                .buttonStyle(RelayButtonStyle(kind: .secondary, size: .compact))
                             Button("Reset counters") { model.resetCounters() }
-                                .buttonStyle(RelayButtonStyle(kind: .ghost))
+                                .buttonStyle(RelayButtonStyle(kind: .secondary, size: .compact))
                         }
-                        .padding(.top, 4)
+                        .padding(.top, Space.s4)
                     }
                 }
-                .padding(16)
+                .padding(Space.s16)
             }
         }
         .cardChrome()
@@ -400,32 +397,35 @@ struct RelayView: View {
 
     /// Bubblecast receivers announcing on the local network, each with a one-click "Use".
     private var discoveredPCsList: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s8) {
             Text("Found on your network")
-                .font(.system(size: 11, weight: .medium))
+                .font(TypeScale.secondaryStrong)
                 .foregroundStyle(RelayTheme.mutedForeground)
             ForEach(model.discoveredPCs, id: \.self) { name in
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s8) {
                     Image(systemName: "desktopcomputer")
                         .foregroundStyle(RelayTheme.mutedForeground)
                         .accessibilityHidden(true)
                     Text(name)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(TypeScale.bodyStrong)
                         .lineLimit(1)
-                    Spacer(minLength: 8)
+                        .truncationMode(.middle)
+                        .help(name)
+                    Spacer(minLength: Space.s8)
                     if model.windowsAddress == WindowsDiscovery.address(forName: name) {
                         Label("Selected", systemImage: "checkmark")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(TypeScale.secondaryStrong)
                             .foregroundStyle(RelayTheme.success)
+                            .frame(height: ControlHeight.compact)
                     } else {
                         Button("Use") { model.useDiscoveredPC(name) }
-                            .buttonStyle(RelayButtonStyle(kind: .secondary))
+                            .buttonStyle(RelayButtonStyle(kind: .secondary, size: .compact))
                             .accessibilityLabel("Use \(name)")
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous).fill(RelayTheme.muted))
+                .padding(.horizontal, Space.s12)
+                .padding(.vertical, Space.s4)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(RelayTheme.panelSoft))
             }
         }
     }
@@ -434,11 +434,11 @@ struct RelayView: View {
     private func diagnosticRow(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(label)
-                .font(.system(size: 11))
+                .font(TypeScale.secondary)
                 .foregroundStyle(RelayTheme.mutedForeground)
                 .gridColumnAlignment(.leading)
             Text(value)
-                .font(.system(size: 11))
+                .font(TypeScale.secondary)
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -502,11 +502,11 @@ private struct CardChrome: ViewModifier {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: RelayTheme.cardRadius, style: .continuous)
-                    .fill(RelayTheme.card)
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .fill(RelayTheme.panel)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: RelayTheme.cardRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                     .strokeBorder(RelayTheme.border, lineWidth: 1)
             )
     }
@@ -530,28 +530,28 @@ private struct SectionCard<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s16) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s8) {
                 Image(systemName: systemImage)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(RelayTheme.mutedForeground)
-                    .frame(width: 16)
-                    .padding(.top, 1)
+                    .font(TypeScale.bodyStrong)
+                    .foregroundStyle(RelayTheme.accent)
+                    .frame(width: 17)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.s4) {
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(TypeScale.section)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(TypeScale.secondary)
                             .foregroundStyle(RelayTheme.mutedForeground)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             content
         }
-        .padding(16)
+        .padding(Space.s16)
         .cardChrome()
     }
 }
@@ -570,18 +570,18 @@ private struct FormField<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s8) {
             Text(label)
-                .font(.system(size: 12, weight: .medium))
+                .font(TypeScale.bodyStrong)
             content
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
-                    .font(.system(size: 11))
+                    .font(TypeScale.secondary)
                     .foregroundStyle(RelayTheme.destructive)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let help {
                 Text(help)
-                    .font(.system(size: 11))
+                    .font(TypeScale.secondary)
                     .foregroundStyle(RelayTheme.mutedForeground)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -589,43 +589,36 @@ private struct FormField<Content: View>: View {
     }
 }
 
+/// A 34 px text field frame (taller for a multi-line editor) with a 3:1 outline and an accent focus ring
+/// drawn inside its bounds, so nothing around it clips the ring.
 private struct InputChrome: ViewModifier {
     var isFocused: Bool
     var isInvalid: Bool = false
     var isDisabled: Bool = false
     var monospaced: Bool = false
-    var verticalPadding: CGFloat = 7
+    var multiline: Bool = false
 
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.plain)
-            .font(monospaced ? .system(size: 12, design: .monospaced) : .system(size: 13))
-            .padding(.horizontal, 10)
-            .padding(.vertical, verticalPadding)
+            .font(monospaced ? TypeScale.mono : TypeScale.body)
+            .padding(.horizontal, Space.s12)
+            .padding(.vertical, multiline ? Space.s8 : 0)
+            .frame(minHeight: ControlHeight.standard)
             .background(
-                RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous)
-                    .fill(isDisabled ? RelayTheme.muted : RelayTheme.card)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .fill(isDisabled ? RelayTheme.panelSoft : RelayTheme.panel)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: 1)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: RelayTheme.controlRadius + 2, style: .continuous)
-                    .stroke(ringColor, lineWidth: 3)
-                    .padding(-2)
-                    .opacity(isFocused ? 0.35 : 0)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .strokeBorder(borderColor, lineWidth: isFocused || isInvalid ? 2 : 1)
             )
             .animation(.easeOut(duration: 0.12), value: isFocused)
     }
 
     private var borderColor: Color {
         if isInvalid { return RelayTheme.destructive }
-        return isFocused ? RelayTheme.ring : RelayTheme.input
-    }
-
-    private var ringColor: Color {
-        isInvalid ? RelayTheme.destructive : RelayTheme.ring
+        return isFocused ? RelayTheme.accent : RelayTheme.controlBorder
     }
 }
 
@@ -636,13 +629,13 @@ private struct SwitchRow: View {
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.s4) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(TypeScale.bodyStrong)
                     .foregroundStyle(RelayTheme.foreground)
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 11))
+                        .font(TypeScale.secondary)
                         .foregroundStyle(RelayTheme.mutedForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -651,25 +644,28 @@ private struct SwitchRow: View {
         }
         .toggleStyle(.switch)
         .controlSize(.small)
+        .tint(RelayTheme.accent)
     }
 }
 
+/// A 28 px pill naming the connection state; the dot repeats the state's color, the text names it.
 private struct StatusBadge: View {
     let text: String
     let level: RelayStatusLevel
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s8) {
             Circle()
                 .fill(level.tint)
-                .frame(width: 6, height: 6)
+                .frame(width: 8, height: 8)
             Text(text)
-                .font(.system(size: 11, weight: .medium))
+                .font(TypeScale.secondaryStrong)
+                .foregroundStyle(level == .info ? RelayTheme.foreground : level.tint)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(level == .info ? RelayTheme.muted : level.tint.opacity(0.12)))
+        .padding(.horizontal, Space.s12)
+        .frame(height: ControlHeight.compact)
+        .background(Capsule().fill(level == .info ? RelayTheme.panelSoft : level.tint.opacity(0.12)))
         .overlay(Capsule().strokeBorder(level == .info ? RelayTheme.border : level.tint.opacity(0.35), lineWidth: 1))
     }
 }
@@ -681,82 +677,97 @@ private struct StatusCallout: View {
     let symbol: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Space.s12) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .font(TypeScale.bodyStrong)
                 .foregroundStyle(level.tint)
                 .frame(width: 16)
                 .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.s4) {
                 Text(title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(TypeScale.secondaryStrong)
                     .foregroundStyle(RelayTheme.mutedForeground)
                 Text(message)
-                    .font(.system(size: 12))
+                    .font(TypeScale.body)
                     .foregroundStyle(level.isProblem ? level.tint : RelayTheme.foreground)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(Space.s12)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(level.isProblem ? level.tint.opacity(0.08) : RelayTheme.muted)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(level.isProblem ? level.tint.opacity(0.08) : RelayTheme.panelSoft)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .strokeBorder(level.isProblem ? level.tint.opacity(0.35) : Color.clear, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
     }
 }
 
+/// Buttons at the two control heights: standard (34) for footer actions, compact (28) inside rows.
+/// Same-role buttons share a minimum width so a group lines up. There is no ghost style: real actions look like buttons.
 private struct RelayButtonStyle: ButtonStyle {
     enum Kind {
         case primary
         case secondary
-        case ghost
+    }
+
+    enum Size {
+        case standard
+        case compact
     }
 
     let kind: Kind
+    var size: Size = .compact
 
     func makeBody(configuration: Configuration) -> some View {
-        RelayButtonBody(configuration: configuration, kind: kind)
+        RelayButtonBody(configuration: configuration, kind: kind, size: size)
     }
 }
 
 private struct RelayButtonBody: View {
     let configuration: ButtonStyleConfiguration
     let kind: RelayButtonStyle.Kind
+    let size: RelayButtonStyle.Size
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
     @State private var isHovering = false
 
     var body: some View {
         configuration.label
-            .font(.system(size: 12, weight: .medium))
+            .font(size == .standard ? TypeScale.bodyStrong : TypeScale.secondaryStrong)
             .lineLimit(1)
-            .padding(.horizontal, kind == .ghost ? 10 : 14)
-            .frame(height: 28)
-            .foregroundStyle(kind == .primary ? RelayTheme.primaryForeground : RelayTheme.foreground)
+            .padding(.horizontal, size == .standard ? Space.s16 : Space.s12)
+            .frame(minWidth: size == .standard ? 80 : 64)
+            .frame(height: size == .standard ? ControlHeight.standard : ControlHeight.compact)
+            .foregroundStyle(kind == .primary ? RelayTheme.accentInk : RelayTheme.foreground)
             .background(
-                RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .fill(background)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous)
-                    .strokeBorder(kind == .secondary ? RelayTheme.input : Color.clear, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .strokeBorder(kind == .secondary ? RelayTheme.controlBorder : Color.clear, lineWidth: 1)
+            )
+            // Keyboard focus (Full Keyboard Access): a 2 px ring inside the button's own bounds.
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .inset(by: kind == .primary ? 2 : 0)
+                    .strokeBorder(kind == .primary ? RelayTheme.accentInk : RelayTheme.accent, lineWidth: isFocused ? 2 : 0)
             )
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
-            .contentShape(RoundedRectangle(cornerRadius: RelayTheme.controlRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .onHover { isHovering = $0 }
     }
 
     private var background: Color {
         switch kind {
-        case .primary: return RelayTheme.primary.opacity(isHovering ? 0.88 : 1)
-        case .secondary: return isHovering ? RelayTheme.muted : RelayTheme.card
-        case .ghost: return isHovering ? RelayTheme.muted : Color.clear
+        case .primary: return RelayTheme.accent.opacity(isHovering ? 0.88 : 1)
+        case .secondary: return isHovering ? RelayTheme.panelSoft : RelayTheme.panel
         }
     }
 }

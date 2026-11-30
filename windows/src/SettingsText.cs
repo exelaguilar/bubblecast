@@ -20,20 +20,32 @@ namespace Bubblecast
         }
     }
 
-    /// <summary>Quiet-hours text entry in 24-hour H:mm or HH:mm form.</summary>
+    /// <summary>
+    /// Quiet-hours text entry. Shown in 12-hour form ("10:00 PM"); accepts 12-hour times with AM/PM
+    /// ("10 pm", "7:05am") and, for anyone used to it, 24-hour H:mm or HH:mm. Stored values are unchanged.
+    /// </summary>
     public static class QuietHoursText
     {
+        private static readonly string[] TwelveHourFormats = { "h:mm tt", "h:mmtt", "h tt", "htt" };
+
         public static string Format(TimeSpan value)
         {
-            return value.ToString(@"hh\:mm", CultureInfo.InvariantCulture);
+            return DateTime.Today.Add(value).ToString("h:mm tt", CultureInfo.InvariantCulture);
         }
 
         public static bool TryParse(string text, out TimeSpan value)
         {
             value = TimeSpan.Zero;
             if (text == null) return false;
+            string trimmed = text.Trim();
+            DateTime twelveHour;
+            if (DateTime.TryParseExact(trimmed.ToUpperInvariant().Replace(".", ""), TwelveHourFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out twelveHour))
+            {
+                value = twelveHour.TimeOfDay;
+                return true;
+            }
             TimeSpan parsed;
-            if (!TimeSpan.TryParseExact(text.Trim(), new string[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out parsed))
+            if (!TimeSpan.TryParseExact(trimmed, new string[] { @"h\:mm", @"hh\:mm" }, CultureInfo.InvariantCulture, out parsed))
                 return false;
             if (parsed < TimeSpan.Zero || parsed >= TimeSpan.FromDays(1)) return false;
             value = parsed;

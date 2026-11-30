@@ -402,8 +402,8 @@ namespace Bubblecast
         {
             long notificationTicks = Interlocked.Read(ref _lastNotificationUtcTicks);
             long healthTicks = Interlocked.Read(ref _lastHealthCheckUtcTicks);
-            string lastNotification = notificationTicks == 0 ? "never" : new DateTime(notificationTicks, DateTimeKind.Utc).ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-            string lastHealth = healthTicks == 0 ? "never" : new DateTime(healthTicks, DateTimeKind.Utc).ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+            string lastNotification = notificationTicks == 0 ? "never" : new DateTime(notificationTicks, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, h:mm tt", CultureInfo.CurrentCulture);
+            string lastHealth = healthTicks == 0 ? "never" : new DateTime(healthTicks, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, h:mm tt", CultureInfo.CurrentCulture);
             return "Notifications received: " + Interlocked.Read(ref _notificationsReceived).ToString(CultureInfo.InvariantCulture) +
                 "  •  Health checks: " + Interlocked.Read(ref _healthChecksReceived).ToString(CultureInfo.InvariantCulture) +
                 "  •  Suppressed by quiet hours: " + Interlocked.Read(ref _quietSuppressedCount).ToString(CultureInfo.InvariantCulture) +
@@ -474,7 +474,7 @@ namespace Bubblecast
                 target = _lastMacAddress + ":3390";
             else if (!TryNormalizeRdpTarget(_macRdpTarget, out target) || String.IsNullOrEmpty(target))
             {
-                MessageBox.Show("Wait for a signed connection from the Mac, or enter a Mac Remote Desktop address in Settings.", "Bubblecast", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowFeedback("Mac Remote Desktop", "Wait for a signed connection from the Mac, or enter a Mac Remote Desktop address in Settings.", StatusTone.Neutral);
                 return;
             }
             try
@@ -483,7 +483,7 @@ namespace Bubblecast
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Couldn't open Remote Desktop: " + ex.Message, "Bubblecast", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowFeedback("Mac Remote Desktop", "Couldn't open Remote Desktop: " + ex.Message, StatusTone.Destructive);
             }
         }
 
