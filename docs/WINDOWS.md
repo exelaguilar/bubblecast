@@ -17,7 +17,7 @@ Setup always starts the app when it finishes. When updating, Setup asks the runn
 
 ## Settings
 
-Open **Bubblecast** from the Start menu, the desktop, or by double-clicking the tray icon. The window follows the Windows light/dark theme and opens with everything the Mac needs at the top. The **This PC | Mac** switch in the header moves between this PC's settings and the Mac's notification settings.
+Open **Bubblecast** from the Start menu, the desktop, or by double-clicking the tray icon. The window follows the Windows light/dark theme (or the **Light**/**Dark** choice under **Advanced → Appearance**, which Setup also uses) and opens with everything the Mac needs at the top. The **This PC | Mac** switch in the header moves between this PC's settings and the Mac's notification settings.
 
 **Pairing**
 
@@ -28,7 +28,7 @@ Open **Bubblecast** from the Start menu, the desktop, or by double-clicking the 
 
 **Notifications** (apply when you click **Save settings**)
 
-- **Quiet hours**: suppress notifications between two 24-hour `HH:mm` times on this PC's clock. Notifications aren't queued. Set *From* later than *until* for overnight hours.
+- **Quiet hours**: suppress notifications between two times on this PC's clock, such as `10:00 PM` and `7:00 AM` (24-hour `22:00` also works). Notifications aren't queued. Set *From* later than *until* for overnight hours.
 - **Muted contacts**: one sender name per line, matched exactly.
 - **Start when I sign in to Windows**: applies immediately.
 - **Alert me when the Mac goes quiet**: one notice if the Mac stops checking in for 5 minutes (it checks in every minute), and one when it's back. On by default.
@@ -47,7 +47,7 @@ Test notifications from the Mac always appear, even during quiet hours or for mu
 
 **Mac** page (the Mac's notification settings, shared with the Mac)
 
-- **What alerts show**: sender contact name, message previews, and associated-message (reaction) rows. The Mac applies these before anything is sent.
+- **What alerts show**: sender contact name, message previews, and reactions and similar events. The Mac applies these before anything is sent.
 - **When to stay quiet**: skip messages already read, stay quiet for a few minutes in a conversation you're active in, and ignore old or iCloud-synced messages older than a set age.
 - Changes save with **Save settings** and reach the Mac at its next check-in, within about a minute. Changes made on the Mac show up here right away. If both sides change, the most recent save wins; if the Mac changes something while you have unsaved edits here, your edits stay on screen and saving replaces the Mac's change.
 - The page stays read-only, with a waiting note, until Bubblecast 1.2 or later on the Mac checks in. Stored in `HKCU\Software\Bubblecast\MacSettings`.

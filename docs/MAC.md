@@ -36,7 +36,7 @@ To sign with a stable identity instead of ad hoc, set `RELAY_SIGN_IDENTITY` to t
 1. Open Bubblecast on Windows and copy the **Pairing token**.
 2. Open Bubblecast from the Mac menu bar. Under **Windows PC address**, your PC appears in *Found on your network*; click **Use**. (Or type its host name, IPv4 address, or bracketed IPv6 address.)
 3. Paste the token and click **Save**.
-4. With **Use pinned TLS** on (the default), the Mac contacts Windows and fills in the certificate fingerprint it learned. Check that it matches the **TLS certificate fingerprint** shown on Windows, then click **Save** again to pin it.
+4. With **Encrypted connection (TLS)** on (the default), the Mac contacts Windows and fills in the certificate fingerprint it learned. Check that it matches the **TLS certificate fingerprint** shown on Windows, then click **Save** again to pin it.
 5. Click **Send test**. A test notification appears on Windows.
 
 The token is stored in the Mac Keychain, and every request is signed with HMAC-SHA256.
@@ -51,17 +51,17 @@ Bubblecast on Windows announces itself as `_bubblecast._tcp` on the local networ
 
 ## Settings
 
-Notification settings are in two cards, the same two groups as the **Mac** page in Bubblecast for Windows: **What alerts show** (sender names, previews, associated-message rows) and **When to stay quiet** (skip read messages, quiet while active, ignore old messages).
+Notification settings are in two cards, the same two groups as the **Mac** page in Bubblecast for Windows: **What alerts show** (sender names, previews, reactions and similar events) and **When to stay quiet** (skip read messages, quiet while active, ignore old messages).
 
 - **Sender contact name** looks up the sender in Contacts. **Sender name overrides** (under Advanced) take priority: one `address = name` per line.
-- **Message previews** include the message text (up to 180 characters). Previews may appear in Windows notification history.
+- **Message previews** include the message text (up to 180 characters). They're off on a new install; turning them on sends message text to the PC, where it may appear in Windows notification history. Previews made of unusually long characters (such as some emoji) are shortened to fit the protocol's size limit.
 - **Ignore old or iCloud-synced messages** skips rows older than **Maximum message age** (default 10 minutes) and rows with unreadable timestamps. Turn it off only to deliver a backlog.
-- **Include associated-message rows** is off by default. These rows can include reactions; Apple doesn't document their types, so they get a generic label when they have no text.
+- **Reactions and similar events** is off by default. These events can include reactions; Apple doesn't document them, so their alerts use a generic label.
 - **Skip messages I've already read** (on by default) checks just before sending whether the message is marked read — on the Mac, or on another device through iCloud — and drops it. Because new messages are sent within seconds, this mostly catches messages that waited while Windows was unreachable. A conversation left open in Messages on the Mac counts as read, so keep Messages on no conversation (or closed) in a headless VM.
 - **Stay quiet while I'm active in a chat** (on by default) drops alerts for a conversation you sent a message in, or read a message in, during the last few minutes (**Quiet for**, 2 by default, 1–60). It looks at the conversation's 50 most recent messages.
 - Group chats show the group's name when Messages provides one. System rows are ignored.
 - The notification settings above (everything except the overrides) can also be changed on Windows, on the **Mac** page of its Settings. The most recent change wins: the Mac picks up a change made on Windows within about a minute (its regular check-in), and Windows gets a change saved on the Mac right away. The line at the bottom of the **What alerts show** card shows whether sharing is working. It needs Bubblecast 1.2 or later on Windows.
-- Settings take effect when you click **Save**. Save, Send test, and an unsaved-changes indicator stay in the footer. The window follows the system light/dark appearance.
+- Settings take effect when you click **Save**. Save, Send test, and an unsaved-changes indicator stay in the footer. The window follows the system light/dark appearance unless you choose **Light** or **Dark** under **Advanced → Appearance**.
 
 ## Delivery behavior
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0 — November 2026
+
+### Changed
+
+- **Message previews are off on a new install**, as the README always promised. An existing Mac keeps the choice it already has. A missing `previews` value in shared settings now means off on both sides.
+- **Refreshed look on Windows, in Setup, and on the Mac.** One shared set of colors, spacing, control sizes and text sizes, with a teal accent for focus, switches and selection, and neutral surfaces from one shared color table. Save and Install are neutral buttons with an icon; the page tabs use a neutral highlight. Body text is 14 px, in Segoe UI Variable on Windows 11. Rounded corners are drawn smoothly. Setup uses the same header, cards and footer as Settings, keeps Install and Cancel visible on short screens, and shows errors in a notice instead of a pop-up.
+- **Appearance choice:** Advanced now offers System, Light or Dark on both platforms.
+- **Windows:** feedback such as "Settings saved" and invalid entries appears as a toast in the window's bottom-right corner, and the invalid field is outlined. Confirmations and the uninstaller use styled dialogs instead of Windows message boxes. Quiet hours show 12-hour times such as 10:00 PM; 24-hour entries still work. Settings and Setup scroll with a slim, rounded scroll bar in the app's colors.
+- **Mac:** buttons show an accent focus ring when reached with the keyboard, and Quit is red.
+- "Include associated-message rows" is now **Reactions and similar events**, and Mac's "Use pinned TLS" is **Encrypted connection (TLS)**.
+
+### Fixed
+
+- **Mac:** an alert whose sender or preview was too large for Windows (for example, a preview full of multi-part emoji) was rejected and retried every minute, holding up every alert behind it. The Mac now shortens the text to fit, at a whole character.
+- **Mac:** after a Messages database read error, the database connection could stay open and leak instead of closing.
+
 ## 1.2.1 — November 2026
 
 ### Fixed

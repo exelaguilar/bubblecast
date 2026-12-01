@@ -31,7 +31,7 @@ internal static class BubblecastSetup
         if (isUninstaller && (args.Length == 0 || String.Equals(args[0], "/uninstall", StringComparison.OrdinalIgnoreCase)))
             Uninstall();
         else if (args.Length > 0 && String.Equals(args[0], "/uninstall", StringComparison.OrdinalIgnoreCase))
-            MessageBox.Show("Run the installed Uninstall Bubblecast shortcut from the Start menu or Windows Settings.", AppName + " Uninstall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            RelayDialog.Inform(null, AppName + " Uninstall", "Run the installed Uninstall Bubblecast shortcut from the Start menu or Windows Settings.");
         else
             Application.Run(new InstallerForm());
     }
@@ -223,12 +223,12 @@ internal static class BubblecastSetup
         if (String.IsNullOrEmpty(registeredDirectory) ||
             !String.Equals(Path.GetFullPath(registeredDirectory), Path.GetFullPath(installDirectory), StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show("The installed location could not be verified. No files were removed.", AppName + " Uninstall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            RelayDialog.Inform(null, "Uninstall stopped", "The installed location could not be verified. No files were removed.");
             return;
         }
         string appPath = Path.Combine(installDirectory, "Bubblecast.exe");
-        DialogResult answer = MessageBox.Show("Remove Bubblecast from this PC?\r\n\r\nYour pairing token and notification settings in your Windows profile will be kept.", AppName + " Uninstall", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-        if (answer != DialogResult.Yes) return;
+        bool remove = RelayDialog.Confirm(null, "Remove Bubblecast from this PC?", "Your pairing token and notification settings in your Windows profile will be kept.", "Remove", "Keep", true);
+        if (!remove) return;
 
         foreach (System.Diagnostics.Process process in System.Diagnostics.Process.GetProcessesByName("Bubblecast"))
         {
@@ -236,7 +236,7 @@ internal static class BubblecastSetup
             {
                 if (String.Equals(Path.GetFullPath(process.MainModule.FileName), Path.GetFullPath(appPath), StringComparison.OrdinalIgnoreCase))
                 {
-                    MessageBox.Show("Exit Bubblecast from its notification-area icon, then run Uninstall again.", AppName + " Uninstall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    RelayDialog.Inform(null, "Bubblecast is running", "Exit Bubblecast from its notification-area icon, then run Uninstall again.");
                     return;
                 }
             }
@@ -247,7 +247,7 @@ internal static class BubblecastSetup
         try { LaunchAsInteractiveUser(appPath, "--set-startup=off"); }
         catch (Exception ex)
         {
-            MessageBox.Show("The signed-in user's startup shortcut could not be removed safely. No files were removed. " + ex.Message, AppName + " Uninstall", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            RelayDialog.Inform(null, "Uninstall stopped", "The signed-in user's startup shortcut could not be removed safely. No files were removed. " + ex.Message);
             return;
         }
         string menuDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), AppName);
@@ -266,19 +266,22 @@ internal static class BubblecastSetup
                 try { ClearReadOnly(file); File.Delete(file); } catch { MoveFileEx(file, null, MoveFileDelayUntilReboot); }
         }
         try { Directory.Delete(installDirectory, false); } catch { }
-        MessageBox.Show("Bubblecast has been removed. Windows will clear the running uninstaller file the next time the PC restarts.", AppName + " Uninstall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        RelayDialog.Inform(null, "Bubblecast has been removed", "Windows will clear the running uninstaller file the next time the PC restarts.");
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool MoveFileEx(string existingName, string newName, int flags);
 
     // ───────────────────────────── Setup window ─────────────────────────────
-    // Built from the same controls and layout helpers as the receiver's Settings window
+    // Built from the same tokens, header, cards and footer as the receiver's Settings window
     // (windows/shared/BubblecastUi.cs), compiled into both executables.
 
     private sealed class InstallerForm : Form
     {
-        private readonly TableLayoutPanel _root;
+        private readonly UiFonts _fonts;
+        private readonly Panel _header;
+        private readonly Panel _footer;
+        private readonly TableLayoutPanel _body;
         private readonly TextBox _folder;
         private readonly Label _progressLabel;
         private readonly ProgressLine _progress;
@@ -289,18 +292,16 @@ internal static class BubblecastSetup
         private readonly RelaySwitch _desktop;
         private readonly RelaySwitch _startup;
         private readonly RelaySwitch _launch;
+        private readonly CardPanel _failure;
+        private readonly Label _failureTitle;
+        private readonly Label _failureMessage;
         private RelayPalette _palette;
         private bool _installing;
         private bool _failed;
 
         public InstallerForm()
         {
-            Font baseFont = new Font("Segoe UI", 9F);
-            Font titleFont = new Font("Segoe UI Semibold", 14F);
-            Font sectionFont = new Font("Segoe UI Semibold", 11F);
-            Font labelFont = new Font("Segoe UI Semibold", 9F);
-            Font smallFont = new Font("Segoe UI", 8.25F);
-
+            _fonts = new UiFonts();
             Text = AppName + " Setup";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -308,82 +309,64 @@ internal static class BubblecastSetup
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Font = baseFont;
+            Font = _fonts.Body;
             Icon = BrandAssets.AppIcon(Size.Empty) ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
             ClientSize = new Size(600, 640);
 
-            _root = UiLayout.NewStack();
-            _root.Dock = DockStyle.Top;
+            // Header: identical to the receiver's, with the Setup version in the badge position.
+            BadgeLabel badge = new BadgeLabel { Text = "Setup · " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), Font = _fonts.SecondaryStrong, Tone = StatusTone.Neutral };
+            _header = UiLayout.Header(_fonts, BrandAssets.Mark(UiPaint.Px(UiSize.Logo)) ?? Icon.ToBitmap(), "Private LAN notifications from your Mac VM", badge);
 
-            // Header: identity, matching the receiver's header.
-            TableLayoutPanel header = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Padding = new Padding(24, 18, 24, 18), Margin = Padding.Empty, Tag = UiRole.Surface };
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            PictureBox appIcon = new PictureBox { Image = BrandAssets.Mark(UiPaint.Px(36)) ?? Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(36, 36), Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 12, 0), AccessibleRole = AccessibleRole.Graphic, AccessibleName = AppName };
-            TableLayoutPanel titleStack = UiLayout.NewStack();
-            titleStack.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            UiLayout.AddRow(titleStack, UiLayout.MakeText(AppName, UiRole.Body, titleFont, Padding.Empty));
-            UiLayout.AddRow(titleStack, UiLayout.MakeText("Private LAN notifications from your Mac VM", UiRole.Muted, baseFont, Padding.Empty));
-            BadgeLabel badge = new BadgeLabel { Text = "Setup · " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), Font = labelFont, Anchor = AnchorStyles.Right, Margin = new Padding(12, 0, 0, 0), Tone = StatusTone.Neutral };
-            header.Controls.Add(appIcon, 0, 0);
-            header.Controls.Add(titleStack, 1, 0);
-            header.Controls.Add(badge, 2, 0);
-            UiLayout.AddRow(_root, header);
-            UiLayout.AddRow(_root, new Hairline { Margin = Padding.Empty });
+            // Body: the failure notice (hidden until needed) and two cards, scrolling if the screen is short.
+            SlimScrollPanel scroll = new SlimScrollPanel { Dock = DockStyle.Fill };
+            _body = UiLayout.NewStack();
+            _body.Padding = new Padding(UiSpace.S24, UiSpace.S16, UiSpace.S24, 0);
+            scroll.Content = _body;
 
-            // Body: two cards and a note.
-            TableLayoutPanel body = UiLayout.NewStack();
-            body.Padding = new Padding(24, 20, 24, 0);
-            body.Tag = UiRole.Page;
+            _failure = new CardPanel { Tone = StatusTone.Destructive, Visible = false, Padding = new Padding(UiSpace.S16, UiSpace.S12, UiSpace.S16, UiSpace.S12) };
+            _failureTitle = UiLayout.MakeText("Installation couldn't finish", UiRole.Body, _fonts.BodyStrong, new Padding(0, 0, 0, UiSpace.S4));
+            _failureMessage = UiLayout.MakeText("", UiRole.Body, _fonts.Body, Padding.Empty);
+            _failureMessage.AccessibleName = "Setup error";
+            UiLayout.AddRow(_failure, _failureTitle);
+            UiLayout.AddRow(_failure, _failureMessage);
+            UiLayout.AddRow(_body, _failure);
 
-            CardPanel location = UiLayout.NewCard("Install location", "Choose where " + AppName + " will be installed.", sectionFont, smallFont);
+            CardPanel location = UiLayout.NewCard("Install location", "Choose where " + AppName + " will be installed.", _fonts);
             _folder = new TextBox { Text = DefaultInstallDirectory(), AccessibleName = "Install folder" };
-            _browseButton = new RelayButton("Browse…", ButtonKind.Secondary) { AccessibleName = "Choose the install folder" };
+            _browseButton = new RelayButton("Browse", ButtonKind.Secondary) { AccessibleName = "Choose the install folder" };
             _browseButton.Click += delegate { BrowseForFolder(); };
             UiLayout.AddRow(location, UiLayout.InlineRow(new FieldHost(_folder, 1), _browseButton));
-            UiLayout.AddHelp(location, "Use a dedicated folder under Program Files. Updates replace the app in place.", smallFont);
-            UiLayout.AddRow(body, location);
+            UiLayout.AddHelp(location, "Use a dedicated folder under Program Files. Updates close a running " + AppName + " and replace it in place. No firewall rule is added.", _fonts);
+            UiLayout.AddRow(_body, location);
 
-            CardPanel options = UiLayout.NewCard("Shortcuts and startup", "Choose shortcuts and what happens when you sign in.", sectionFont, smallFont);
+            CardPanel options = UiLayout.NewCard("Shortcuts and startup", "Choose shortcuts and what happens when you sign in.", _fonts);
             _startMenu = new RelaySwitch { Checked = true };
             _desktop = new RelaySwitch { Checked = false };
             _startup = new RelaySwitch { Checked = true };
             _launch = new RelaySwitch { Checked = true };
-            UiLayout.AddRow(options, UiLayout.ActionRow("Start menu shortcuts", "Add app and uninstall links to Start.", _startMenu, labelFont, smallFont));
+            UiLayout.AddRow(options, UiLayout.ActionRow("Start menu shortcuts", "Add app and uninstall links to Start.", _startMenu, _fonts));
             UiLayout.AddSeparator(options);
-            UiLayout.AddRow(options, UiLayout.ActionRow("Desktop shortcut", "Add an app shortcut to the desktop.", _desktop, labelFont, smallFont));
+            UiLayout.AddRow(options, UiLayout.ActionRow("Desktop shortcut", "Add an app shortcut to the desktop.", _desktop, _fonts));
             UiLayout.AddSeparator(options);
-            UiLayout.AddRow(options, UiLayout.ActionRow("Start at sign-in", "Start quietly in the notification area.", _startup, labelFont, smallFont));
+            UiLayout.AddRow(options, UiLayout.ActionRow("Start at sign-in", "Start quietly in the notification area.", _startup, _fonts));
             UiLayout.AddSeparator(options);
-            UiLayout.AddRow(options, UiLayout.ActionRow("Open Settings after setup", "Show the pairing details when setup finishes.", _launch, labelFont, smallFont));
-            UiLayout.AddRow(body, options);
-            UiLayout.AddRow(body, UiLayout.MakeText("Setup asks a running " + AppName + " to close before replacing it. No firewall rule is added.", UiRole.Muted, smallFont, new Padding(2, 0, 2, 20)));
-            UiLayout.AddRow(_root, body);
+            UiLayout.AddRow(options, UiLayout.ActionRow("Open Settings after setup", "Show the pairing details when setup finishes.", _launch, _fonts));
+            UiLayout.AddRow(_body, options);
 
-            // Footer: progress on the left, Cancel and Install on the right.
-            UiLayout.AddRow(_root, new Hairline { Margin = Padding.Empty });
-            TableLayoutPanel footer = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Padding = new Padding(24, 16, 24, 16), Margin = Padding.Empty, Tag = UiRole.Surface };
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            // Footer: progress on the left, Cancel and Install side by side on the right, always visible.
             TableLayoutPanel status = UiLayout.NewStack();
-            status.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            status.Margin = new Padding(0, 0, 16, 0);
-            _progressLabel = new Label { Text = "Ready to install", AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Height = baseFont.Height + 2, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Margin = Padding.Empty, Tag = UiRole.Body, AccessibleName = "Setup status" };
-            _progress = new ProgressLine { Height = 6, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(0, 8, 0, 0), AccessibleName = "Setup progress" };
+            status.Margin = new Padding(0, 0, UiSpace.S16, 0);
+            _progressLabel = new Label { Text = "Ready to install", AutoSize = false, AutoEllipsis = true, UseMnemonic = false, Height = _fonts.Body.Height + 2, Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Margin = Padding.Empty, Tag = UiRole.Body, AccessibleName = "Setup status" };
+            _progress = new ProgressLine { Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(0, UiSpace.S8, 0, 0), AccessibleName = "Setup progress" };
             UiLayout.AddRow(status, _progressLabel);
             UiLayout.AddRow(status, _progress);
-            _cancelButton = new RelayButton("Cancel", ButtonKind.Secondary) { Anchor = AnchorStyles.Right, Margin = new Padding(0, 0, 8, 0) };
-            _installButton = new RelayButton("Install", ButtonKind.Primary) { Anchor = AnchorStyles.Right, Margin = Padding.Empty };
-            footer.Controls.Add(status, 0, 0);
-            footer.Controls.Add(_cancelButton, 1, 0);
-            footer.Controls.Add(_installButton, 2, 0);
-            UiLayout.AddRow(_root, footer);
+            _cancelButton = new RelayButton("Cancel", ButtonKind.Secondary);
+            _installButton = new RelayButton("Install", ButtonKind.Primary) { Glyph = ButtonGlyph.Download };
+            _footer = UiLayout.Footer(status, _cancelButton, _installButton);
 
-            Controls.Add(_root);
+            Controls.Add(scroll);
+            Controls.Add(_header);
+            Controls.Add(_footer);
             AcceptButton = _installButton;
             CancelButton = _cancelButton;
 
@@ -392,9 +375,11 @@ internal static class BubblecastSetup
             _cancelButton.Click += delegate { Close(); };
             _installButton.Click += delegate { StartInstall(); };
             FormClosing += delegate(object sender, FormClosingEventArgs args) { if (_installing) args.Cancel = true; };
+            Disposed += delegate { _fonts.Dispose(); };
 
-            // Fit the window to its content (after DPI scaling).
-            Load += delegate { ClientSize = new Size(ClientSize.Width, _root.Height); };
+            // Fit the window to its content after DPI scaling, but never taller than the screen's work
+            // area: the cards scroll and the header and footer stay put.
+            Load += delegate { FitToContent(true); };
             Shown += delegate
             {
                 ApplyTheme(RelayPalette.Current());
@@ -403,14 +388,16 @@ internal static class BubblecastSetup
             };
 
             ApplyTheme(RelayPalette.Current());
-            UserPreferenceChangedEventHandler themeChanged = delegate(object sender, UserPreferenceChangedEventArgs args)
-            {
-                if (args.Category != UserPreferenceCategory.General && args.Category != UserPreferenceCategory.Color && args.Category != UserPreferenceCategory.Accessibility && args.Category != UserPreferenceCategory.VisualStyle) return;
-                if (IsDisposed || !IsHandleCreated) return;
-                BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) ApplyTheme(RelayPalette.Current()); });
-            };
-            SystemEvents.UserPreferenceChanged += themeChanged;
-            FormClosed += delegate { SystemEvents.UserPreferenceChanged -= themeChanged; };
+            UiLayout.FollowSystemTheme(this, ApplyTheme);
+        }
+
+        private void FitToContent(bool center)
+        {
+            Rectangle area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            int chrome = Height - ClientSize.Height;
+            int wanted = _header.Height + _footer.Height + _body.GetPreferredSize(new Size(ClientSize.Width, 0)).Height;
+            ClientSize = new Size(ClientSize.Width, Math.Min(wanted, area.Height - chrome));
+            if (center) Location = new Point(area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         }
 
         private void BrowseForFolder()
@@ -432,6 +419,7 @@ internal static class BubblecastSetup
             if (_installing) return;
             _installing = true;
             _failed = false;
+            _failure.Visible = false;
             SetInputsEnabled(false);
             _progress.Value = 0;
             _progressLabel.Text = "Starting…";
@@ -464,15 +452,24 @@ internal static class BubblecastSetup
                     PostToUi(delegate
                     {
                         _installing = false;
-                        _failed = true;
-                        SetInputsEnabled(true);
-                        _installButton.Text = "Retry";
-                        _progressLabel.Text = "Setup needs attention. Fix the issue below, then choose Retry.";
-                        UpdateStatusColor();
-                        MessageBox.Show(this, "Installation could not finish: " + ex.Message, AppName + " Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        ShowFailure(ex.Message);
                     });
                 }
             });
+        }
+
+        /// <summary>Shows why setup stopped in a notice above the cards and offers Retry.</summary>
+        private void ShowFailure(string message)
+        {
+            _failed = true;
+            SetInputsEnabled(true);
+            _installButton.Text = "Retry";
+            _progressLabel.Text = "Fix the issue above, then choose Retry.";
+            _failureMessage.Text = message;
+            _failure.Visible = true;
+            UpdateStatusColor();
+            FitToContent(false);
+            _installButton.Focus();
         }
 
         private void PostToUi(Action action)
@@ -492,8 +489,9 @@ internal static class BubblecastSetup
 
         private void UpdateStatusColor()
         {
-            if (_palette != null)
-                _progressLabel.ForeColor = _failed ? _palette.Destructive : _palette.Foreground;
+            if (_palette == null) return;
+            _progressLabel.ForeColor = _failed ? _palette.Destructive : _palette.Foreground;
+            _failureTitle.ForeColor = _palette.Destructive;
         }
 
         private void ApplyTheme(RelayPalette palette)
