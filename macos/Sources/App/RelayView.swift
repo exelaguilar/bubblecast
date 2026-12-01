@@ -280,7 +280,7 @@ struct RelayView: View {
         }
         .padding(.horizontal, Space.s12)
         .frame(minHeight: ControlHeight.standard)
-        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(RelayTheme.panelSoft))
+        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(RelayTheme.panelRaised))
     }
 
     private var advancedCard: some View {
@@ -426,7 +426,7 @@ struct RelayView: View {
                 }
                 .padding(.horizontal, Space.s12)
                 .padding(.vertical, Space.s4)
-                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(RelayTheme.panelSoft))
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(RelayTheme.panelRaised))
             }
         }
     }
@@ -608,7 +608,7 @@ private struct InputChrome: ViewModifier {
             .frame(minHeight: ControlHeight.standard)
             .background(
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                    .fill(isDisabled ? RelayTheme.panelSoft : RelayTheme.panel)
+                    .fill(isDisabled ? RelayTheme.panelRaised : RelayTheme.field)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -699,7 +699,7 @@ private struct StatusCallout: View {
         .padding(Space.s12)
         .background(
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .fill(level.isProblem ? level.tint.opacity(0.08) : RelayTheme.panelSoft)
+                .fill(level.isProblem ? level.tint.opacity(0.08) : RelayTheme.panelRaised)
         )
         .overlay(
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
@@ -770,7 +770,7 @@ private struct RelayButtonBody: View {
     private var background: Color {
         switch kind {
         case .primary: return RelayTheme.accent.opacity(isHovering ? 0.88 : 1)
-        case .secondary: return isHovering ? RelayTheme.panelSoft : RelayTheme.panel
+        case .secondary: return isHovering ? RelayTheme.panelRaised : RelayTheme.panel
         case .destructive: return isHovering ? RelayTheme.destructive.opacity(0.12) : RelayTheme.panel
         }
     }

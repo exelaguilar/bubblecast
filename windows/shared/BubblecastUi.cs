@@ -115,7 +115,7 @@ namespace Bubblecast
     {
         public bool IsDark;
         public bool IsHighContrast;
-        public Color Page, Chrome, Panel, PanelRaised, PanelSoft, Border, ControlBorder, Foreground, MutedForeground;
+        public Color Page, Chrome, Panel, PanelRaised, PanelSoft, Field, Border, ControlBorder, Foreground, MutedForeground;
         public Color Accent, AccentInk, AccentSoft, DestructiveInk;
         public Color Success, SuccessSoft, SuccessBorder, Warning, WarningSoft, WarningBorder, Destructive, DestructiveSoft, DestructiveBorder;
 
@@ -132,31 +132,43 @@ namespace Bubblecast
             }
         }
 
+        // Values from the DESIGN.md section 4 token table (bg, chrome, panel, panel-raised, panel-soft, field, border,
+        // border-interactive, text, muted, accent, accent-soft, accent-ink, success, warning, danger).
+        // Status tints and borders are mixed from those colors so they stay in step with the table.
         public static RelayPalette Light()
         {
-            return new RelayPalette
+            return WithToneTints(new RelayPalette
             {
-                Page = Hex(0xF3F5F7), Chrome = Hex(0xE9EDF1), Panel = Hex(0xFFFFFF), PanelRaised = Hex(0xFFFFFF), PanelSoft = Hex(0xEEF2F5),
-                Border = Hex(0xDCE2E7), ControlBorder = Hex(0x7E8993), Foreground = Hex(0x111820), MutedForeground = Hex(0x56636E),
-                Accent = Hex(0x0B7487), AccentInk = Hex(0xFFFFFF), AccentSoft = Hex(0xE3F0F2), DestructiveInk = Hex(0xFFFFFF),
-                Success = Hex(0x15803D), SuccessSoft = Hex(0xF0FBF4), SuccessBorder = Hex(0xB7E4C7),
-                Warning = Hex(0xB45309), WarningSoft = Hex(0xFFF8EB), WarningBorder = Hex(0xF5D9A8),
-                Destructive = Hex(0xB91C1C), DestructiveSoft = Hex(0xFEF2F2), DestructiveBorder = Hex(0xF5C2C2)
-            };
+                Page = Hex(0xF3F3F6), Chrome = Hex(0xEBEBF0), Panel = Hex(0xFFFFFF), PanelRaised = Hex(0xF2F2F5), PanelSoft = Hex(0xE5E5EB),
+                Field = Hex(0xFFFFFF), Border = Hex(0xDADAE1), ControlBorder = Hex(0x84848F), Foreground = Hex(0x17171B), MutedForeground = Hex(0x595965),
+                Accent = Hex(0x0B7487), AccentInk = Hex(0xFFFFFF), AccentSoft = Hex(0xDCF1F5), DestructiveInk = Hex(0xFFFFFF),
+                Success = Hex(0x1D7340), Warning = Hex(0x8A5A00), Destructive = Hex(0xB3261E)
+            });
         }
 
         public static RelayPalette Dark()
         {
-            return new RelayPalette
+            return WithToneTints(new RelayPalette
             {
                 IsDark = true,
-                Page = Hex(0x0F1215), Chrome = Hex(0x15191D), Panel = Hex(0x1A1F24), PanelRaised = Hex(0x222830), PanelSoft = Hex(0x262D35),
-                Border = Hex(0x2B333B), ControlBorder = Hex(0x6A7680), Foreground = Hex(0xE6EBEF), MutedForeground = Hex(0x9AA5AF),
-                Accent = Hex(0x55C9DC), AccentInk = Hex(0x062A31), AccentSoft = Hex(0x1E3B42), DestructiveInk = Hex(0x2A0A0A),
-                Success = Hex(0x4ADE80), SuccessSoft = Hex(0x10291A), SuccessBorder = Hex(0x1D5C35),
-                Warning = Hex(0xFBBF24), WarningSoft = Hex(0x2A2312), WarningBorder = Hex(0x6B4E12),
-                Destructive = Hex(0xF87171), DestructiveSoft = Hex(0x2C1416), DestructiveBorder = Hex(0x7F2A2A)
-            };
+                Page = Hex(0x111113), Chrome = Hex(0x171719), Panel = Hex(0x1A1A1D), PanelRaised = Hex(0x252529), PanelSoft = Hex(0x2E2E33),
+                Field = Hex(0x141416), Border = Hex(0x333338), ControlBorder = Hex(0x72727A), Foreground = Hex(0xF5F5F6), MutedForeground = Hex(0xB0B0B9),
+                Accent = Hex(0x55C9DC), AccentInk = Hex(0x071B21), AccentSoft = Hex(0x173B46), DestructiveInk = Hex(0x2A0A0C),
+                Success = Hex(0x91D8AD), Warning = Hex(0xF5CA76), Destructive = Hex(0xFFA5AC)
+            });
+        }
+
+        private static RelayPalette WithToneTints(RelayPalette palette)
+        {
+            float soft = palette.IsDark ? 0.86f : 0.9f;
+            float edge = palette.IsDark ? 0.6f : 0.65f;
+            palette.SuccessSoft = UiPaint.Blend(palette.Success, palette.Panel, soft);
+            palette.SuccessBorder = UiPaint.Blend(palette.Success, palette.Panel, edge);
+            palette.WarningSoft = UiPaint.Blend(palette.Warning, palette.Panel, soft);
+            palette.WarningBorder = UiPaint.Blend(palette.Warning, palette.Panel, edge);
+            palette.DestructiveSoft = UiPaint.Blend(palette.Destructive, palette.Panel, soft);
+            palette.DestructiveBorder = UiPaint.Blend(palette.Destructive, palette.Panel, edge);
+            return palette;
         }
 
         public static RelayPalette HighContrast()
@@ -166,7 +178,7 @@ namespace Bubblecast
             return new RelayPalette
             {
                 IsHighContrast = true,
-                Page = window, Chrome = window, Panel = window, PanelRaised = window, PanelSoft = window,
+                Page = window, Chrome = window, Panel = window, PanelRaised = window, PanelSoft = window, Field = window,
                 Border = text, ControlBorder = text, Foreground = text, MutedForeground = text,
                 Accent = SystemColors.Highlight, AccentInk = SystemColors.HighlightText, AccentSoft = window, DestructiveInk = SystemColors.HighlightText,
                 Success = text, SuccessSoft = window, SuccessBorder = text,
@@ -614,7 +626,7 @@ namespace Bubblecast
             get
             {
                 if (_palette == null) return SystemColors.Window;
-                return _box.ReadOnly || !_box.Enabled ? _palette.PanelSoft : _palette.Panel;
+                return _box.ReadOnly || !_box.Enabled ? _palette.PanelRaised : _palette.Field;
             }
         }
 
@@ -721,7 +733,7 @@ namespace Bubblecast
                     if (palette.IsHighContrast) border = palette.Border;
                     break;
                 default:
-                    fill = _pressed ? palette.PanelRaised : _hover ? palette.PanelSoft : palette.Panel;
+                    fill = _pressed ? palette.PanelSoft : _hover ? palette.PanelRaised : palette.Panel;
                     text = palette.Foreground;
                     border = palette.ControlBorder;
                     break;
@@ -864,9 +876,9 @@ namespace Bubblecast
         public Color ApplyPalette(RelayPalette palette, Color inherited)
         {
             _palette = palette;
-            BackColor = palette.PanelSoft;
+            BackColor = palette.PanelRaised;
             Invalidate();
-            return palette.PanelSoft;
+            return palette.PanelRaised;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -874,7 +886,7 @@ namespace Bubblecast
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
             UiPaint.Smooth(e.Graphics);
-            UiPaint.FillBordered(e.Graphics, UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale, _palette.PanelSoft, _palette.Border);
+            UiPaint.FillBordered(e.Graphics, UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale, _palette.PanelRaised, _palette.Border);
         }
 
         private void MoveSelection(int from, int delta)
@@ -965,7 +977,7 @@ namespace Bubblecast
                 if (_selected)
                     UiPaint.FillBordered(graphics, bounds, radius, palette.IsHighContrast ? palette.Panel : palette.AccentSoft, palette.IsHighContrast ? palette.Accent : Color.Empty);
                 else if (_hover)
-                    UiPaint.FillShape(graphics, bounds, radius, palette.PanelRaised);
+                    UiPaint.FillShape(graphics, bounds, radius, palette.PanelSoft);
                 if (Focused && ShowFocusCues) UiPaint.DrawFocusRing(graphics, bounds, radius, palette);
                 Color text = _selected ? (palette.IsHighContrast ? palette.Foreground : palette.Accent) : _hover ? palette.Foreground : palette.MutedForeground;
                 TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, text,
@@ -1139,7 +1151,7 @@ namespace Bubblecast
             UiPaint.Smooth(graphics);
             RectangleF bounds = UiPaint.StrokeBounds(this);
             float radius = UiRadius.Control * UiPaint.Scale;
-            if (_hover) UiPaint.FillShape(graphics, bounds, radius, palette.PanelSoft);
+            if (_hover) UiPaint.FillShape(graphics, bounds, radius, palette.PanelRaised);
             if (Focused && ShowFocusCues)
                 UiPaint.DrawFocusRing(graphics, bounds, radius, palette);
 
@@ -1611,7 +1623,7 @@ namespace Bubblecast
                 if (_palette == null) return;
                 Graphics graphics = e.Graphics;
                 UiPaint.Smooth(graphics);
-                Color fill = _palette.PanelRaised;
+                Color fill = _palette.Panel;
                 Color border = _tone == StatusTone.Neutral || _tone == StatusTone.Success ? _palette.ControlBorder : _palette.ToneBorder(_tone);
                 graphics.Clear(fill);
                 UiPaint.FillRing(graphics, new RectangleF(0f, 0f, Width, Height), UiRadius.Card * UiPaint.Scale, Math.Max(1f, (float)Math.Floor(UiPaint.Scale)), border);
@@ -1621,7 +1633,7 @@ namespace Bubblecast
                 float top = (Height - icon) / 2f;
                 Color toneColor = _tone == StatusTone.Neutral ? _palette.Accent : _palette.ToneForeground(_tone);
                 using (SolidBrush brush = new SolidBrush(toneColor)) graphics.FillEllipse(brush, left, top, icon, icon);
-                using (Pen glyph = new Pen(_palette.PanelRaised, 1.6f * UiPaint.Scale) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                using (Pen glyph = new Pen(_palette.Panel, 1.6f * UiPaint.Scale) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                 {
                     float s = icon / 16f;
                     if (_tone == StatusTone.Success)

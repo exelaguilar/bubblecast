@@ -10,25 +10,29 @@ import SwiftUI
 /// with hairline borders, plus one teal accent for focus, selection and the primary action.
 /// Every color resolves against the current appearance, so the window follows light/dark without a restart.
 enum RelayTheme {
-    static let page = dynamic(light: 0xF3F5F7, dark: 0x0F1215)
-    static let chrome = dynamic(light: 0xE9EDF1, dark: 0x15191D)
-    static let panel = dynamic(light: 0xFFFFFF, dark: 0x1A1F24)
-    static let panelRaised = dynamic(light: 0xFFFFFF, dark: 0x222830)
-    static let panelSoft = dynamic(light: 0xEEF2F5, dark: 0x262D35)
+    // Values from the DESIGN.md section 4 token table.
+    static let page = dynamic(light: 0xF3F3F6, dark: 0x111113)
+    static let chrome = dynamic(light: 0xEBEBF0, dark: 0x171719)
+    static let panel = dynamic(light: 0xFFFFFF, dark: 0x1A1A1D)
+    /// Rows, tiles and hover fills.
+    static let panelRaised = dynamic(light: 0xF2F2F5, dark: 0x252529)
+    /// Pressed or selected fills.
+    static let panelSoft = dynamic(light: 0xE5E5EB, dark: 0x2E2E33)
+    /// Inputs and selects.
+    static let field = dynamic(light: 0xFFFFFF, dark: 0x141416)
     /// Hairlines between cards and rows.
-    static let border = dynamic(light: 0xDCE2E7, dark: 0x2B333B)
+    static let border = dynamic(light: 0xDADAE1, dark: 0x333338)
     /// Control outlines: at least 3:1 against the panel in both themes.
-    static let controlBorder = dynamic(light: 0x7E8993, dark: 0x6A7680)
-    static let foreground = dynamic(light: 0x111820, dark: 0xE6EBEF)
-    /// Secondary text: at least 4.5:1 on panel and panelSoft in both themes.
-    static let mutedForeground = dynamic(light: 0x56636E, dark: 0x9AA5AF)
+    static let controlBorder = dynamic(light: 0x84848F, dark: 0x72727A)
+    static let foreground = dynamic(light: 0x17171B, dark: 0xF5F5F6)
+    static let mutedForeground = dynamic(light: 0x595965, dark: 0xB0B0B9)
     static let accent = dynamic(light: 0x0B7487, dark: 0x55C9DC)
     /// Text and glyphs drawn on an accent fill.
-    static let accentInk = dynamic(light: 0xFFFFFF, dark: 0x062A31)
-    static let accentSoft = dynamic(light: 0xE3F0F2, dark: 0x1E3B42)
-    static let success = dynamic(light: 0x15803D, dark: 0x4ADE80)
-    static let warning = dynamic(light: 0xB45309, dark: 0xFBBF24)
-    static let destructive = dynamic(light: 0xB91C1C, dark: 0xF87171)
+    static let accentInk = dynamic(light: 0xFFFFFF, dark: 0x071B21)
+    static let accentSoft = dynamic(light: 0xDCF1F5, dark: 0x173B46)
+    static let success = dynamic(light: 0x1D7340, dark: 0x91D8AD)
+    static let warning = dynamic(light: 0x8A5A00, dark: 0xF5CA76)
+    static let destructive = dynamic(light: 0xB3261E, dark: 0xFFA5AC)
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         let lightColor = rgb(light)
