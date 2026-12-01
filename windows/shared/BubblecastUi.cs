@@ -58,9 +58,26 @@ namespace Bubblecast
     internal static class UiType
     {
         public const float Body = 14f, Secondary = 12f, Minimum = 11f, Section = 16f;
-        public const string Family = "Segoe UI";
-        public const string StrongFamily = "Segoe UI Semibold";
         public const string MonoFamily = "Consolas";
+
+        /// <summary>
+        /// Segoe UI Variable (Windows 11), whose "Text" cut is drawn for small UI sizes and matches modern
+        /// Windows apps; Segoe UI where it isn't installed (Windows 10).
+        /// </summary>
+        public static readonly string Family = Installed("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
+        public static readonly string StrongFamily = Installed("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
+
+        private static bool Installed(string family)
+        {
+            try
+            {
+                using (InstalledFontCollection fonts = new InstalledFontCollection())
+                    foreach (FontFamily installed in fonts.Families)
+                        if (String.Equals(installed.Name, family, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            catch (Exception) { }
+            return false;
+        }
     }
 
     /// <summary>The fonts of one window, created at the current DPI from the type scale.</summary>
@@ -275,10 +292,50 @@ namespace Bubblecast
             return path;
         }
 
-        /// <summary>The control's whole client area as a rounded shape, inset half a pixel so 1 px strokes stay crisp and unclipped.</summary>
+        /// <summary>The control's whole client area, for <see cref="FillShape"/> and <see cref="FillRing"/>.</summary>
         public static RectangleF StrokeBounds(Control control)
         {
-            return new RectangleF(0.5f, 0.5f, control.Width - 1f, control.Height - 1f);
+            return new RectangleF(0f, 0f, control.Width, control.Height);
+        }
+
+        /// <summary>
+        /// Anti-aliasing with pixel centers on half pixels, so whole-pixel bounds land exactly on pixel edges.
+        /// Borders are drawn as filled rings rather than 1 px pen strokes, which GDI+ renders unevenly on small corners.
+        /// </summary>
+        public static void Smooth(Graphics graphics)
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.PixelOffsetMode = PixelOffsetMode.Half;
+            graphics.CompositingQuality = CompositingQuality.HighQuality;
+        }
+
+        public static void FillShape(Graphics graphics, RectangleF bounds, float radius, Color color)
+        {
+            using (GraphicsPath path = RoundedRect(bounds, radius))
+            using (SolidBrush brush = new SolidBrush(color))
+                graphics.FillPath(brush, path);
+        }
+
+        /// <summary>A border of the given width just inside the bounds, drawn as a filled ring.</summary>
+        public static void FillRing(Graphics graphics, RectangleF bounds, float radius, float width, Color color)
+        {
+            if (width <= 0f) return;
+            using (GraphicsPath path = new GraphicsPath(FillMode.Alternate))
+            using (GraphicsPath outer = RoundedRect(bounds, radius))
+            using (GraphicsPath inner = RoundedRect(RectangleF.Inflate(bounds, -width, -width), Math.Max(0f, radius - width)))
+            using (SolidBrush brush = new SolidBrush(color))
+            {
+                path.AddPath(outer, false);
+                path.AddPath(inner, false);
+                graphics.FillPath(brush, path);
+            }
+        }
+
+        /// <summary>A rounded panel: fill plus a 1 px (device pixel, at least) border.</summary>
+        public static void FillBordered(Graphics graphics, RectangleF bounds, float radius, Color fill, Color border)
+        {
+            FillShape(graphics, bounds, radius, fill);
+            if (border != Color.Empty) FillRing(graphics, bounds, radius, Math.Max(1f, (float)Math.Floor(Scale)), border);
         }
 
         public static Color Blend(Color from, Color to, float amount)
@@ -306,10 +363,7 @@ namespace Bubblecast
         /// </summary>
         public static void DrawFocusRing(Graphics graphics, RectangleF bounds, float radius, RelayPalette palette)
         {
-            RectangleF ring = RectangleF.Inflate(bounds, -0.5f * Scale, -0.5f * Scale);
-            using (GraphicsPath path = RoundedRect(ring, radius))
-            using (Pen pen = new Pen(palette.Accent, 2f * Scale))
-                graphics.DrawPath(pen, path);
+            FillRing(graphics, bounds, radius, (float)Math.Round(2f * Scale), palette.Accent);
         }
     }
 
@@ -442,14 +496,8 @@ namespace Bubblecast
         {
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath path = UiPaint.RoundedRect(UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale))
-            using (SolidBrush fill = new SolidBrush(Fill))
-            using (Pen border = new Pen(_palette.ToneBorder(_tone)))
-            {
-                e.Graphics.FillPath(fill, path);
-                e.Graphics.DrawPath(border, path);
-            }
+            UiPaint.Smooth(e.Graphics);
+            UiPaint.FillBordered(e.Graphics, UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale, Fill, _palette.ToneBorder(_tone));
         }
     }
 
@@ -581,22 +629,14 @@ namespace Bubblecast
         {
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            UiPaint.Smooth(e.Graphics);
             RectangleF bounds = UiPaint.StrokeBounds(this);
             float radius = UiRadius.Control * UiPaint.Scale;
             bool focused = _box.Focused && !_dimmed;
             Color border = _error ? _palette.Destructive : _dimmed ? _palette.Border : _palette.ControlBorder;
-            using (GraphicsPath path = UiPaint.RoundedRect(bounds, radius))
-            using (SolidBrush fill = new SolidBrush(FieldBackground))
-            using (Pen pen = new Pen(border))
-            {
-                e.Graphics.FillPath(fill, path);
-                e.Graphics.DrawPath(pen, path);
-            }
-            if (focused && !_error) UiPaint.DrawFocusRing(e.Graphics, bounds, radius, _palette);
-            else if (_error)
-                using (GraphicsPath path = UiPaint.RoundedRect(RectangleF.Inflate(bounds, -0.5f * UiPaint.Scale, -0.5f * UiPaint.Scale), radius))
-                using (Pen pen = new Pen(_palette.Destructive, 2f * UiPaint.Scale)) e.Graphics.DrawPath(pen, path);
+            UiPaint.FillBordered(e.Graphics, bounds, radius, FieldBackground, border);
+            if (_error) UiPaint.FillRing(e.Graphics, bounds, radius, (float)Math.Round(2f * UiPaint.Scale), _palette.Destructive);
+            else if (focused) UiPaint.DrawFocusRing(e.Graphics, bounds, radius, _palette);
         }
     }
 
@@ -693,22 +733,19 @@ namespace Bubblecast
                 if (border != Color.Empty) border = UiPaint.Blend(border, outer, 0.5f);
             }
 
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            UiPaint.Smooth(graphics);
             RectangleF bounds = UiPaint.StrokeBounds(this);
             float radius = UiRadius.Control * UiPaint.Scale;
-            using (GraphicsPath path = UiPaint.RoundedRect(bounds, radius))
-            using (SolidBrush brush = new SolidBrush(fill))
-            {
-                graphics.FillPath(brush, path);
-                if (border != Color.Empty)
-                    using (Pen pen = new Pen(border)) graphics.DrawPath(pen, path);
-            }
+            UiPaint.FillBordered(graphics, bounds, radius, fill, border);
             if (Focused && ShowFocusCues)
             {
                 if (_kind == ButtonKind.Secondary) UiPaint.DrawFocusRing(graphics, bounds, radius, palette);
                 else
-                    using (GraphicsPath inner = UiPaint.RoundedRect(RectangleF.Inflate(bounds, -2.5f * UiPaint.Scale, -2.5f * UiPaint.Scale), radius - 2f * UiPaint.Scale))
-                    using (Pen pen = new Pen(text, 1.5f * UiPaint.Scale)) graphics.DrawPath(pen, inner);
+                {
+                    // On a solid fill, an ink-colored ring 2 px inside the edge.
+                    float inset = (float)Math.Round(2f * UiPaint.Scale);
+                    UiPaint.FillRing(graphics, RectangleF.Inflate(bounds, -inset, -inset), radius - inset, Math.Max(1f, (float)Math.Round(1.5f * UiPaint.Scale)), text);
+                }
             }
             TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
@@ -751,9 +788,10 @@ namespace Bubblecast
             RelayPalette palette = _palette ?? RelayPalette.Light();
             Color outer = UiPaint.OuterBackground(this);
             float scale = UiPaint.Scale;
-            float trackWidth = Math.Min(36f * scale, Width - 6f * scale);
-            float trackHeight = trackWidth * 20f / 36f;
-            RectangleF track = new RectangleF((Width - trackWidth) / 2f, (Height - trackHeight) / 2f, trackWidth, trackHeight);
+            // Whole-pixel track so its edges are as crisp as the other controls.
+            float trackWidth = (float)Math.Round(Math.Min(36f * scale, Width - 6f * scale));
+            float trackHeight = (float)Math.Round(trackWidth * 20f / 36f);
+            RectangleF track = new RectangleF((float)Math.Floor((Width - trackWidth) / 2f), (float)Math.Floor((Height - trackHeight) / 2f), trackWidth, trackHeight);
             Color trackColor = Checked
                 ? (_hover ? UiPaint.Blend(palette.Accent, palette.IsDark ? Color.Black : Color.White, 0.12f) : palette.Accent)
                 : (_hover ? UiPaint.Blend(palette.ControlBorder, palette.Foreground, 0.2f) : palette.ControlBorder);
@@ -763,22 +801,18 @@ namespace Bubblecast
                 trackColor = UiPaint.Blend(trackColor, outer, 0.55f);
                 knobColor = UiPaint.Blend(knobColor, outer, 0.3f);
             }
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath path = UiPaint.RoundedRect(track, trackHeight / 2f))
-            using (SolidBrush brush = new SolidBrush(trackColor))
-            {
-                graphics.FillPath(brush, path);
-                if (palette.IsHighContrast)
-                    using (Pen pen = new Pen(palette.Border)) graphics.DrawPath(pen, path);
-            }
-            float gap = 3f * scale;
+            UiPaint.Smooth(graphics);
+            UiPaint.FillBordered(graphics, track, trackHeight / 2f, trackColor, palette.IsHighContrast ? palette.Border : Color.Empty);
+            float gap = (float)Math.Round(3f * scale);
             float knob = trackHeight - gap * 2f;
             float knobX = Checked ? track.Right - gap - knob : track.X + gap;
             using (SolidBrush brush = new SolidBrush(knobColor))
                 graphics.FillEllipse(brush, knobX, track.Y + gap, knob, knob);
             if (Focused && ShowFocusCues)
-                using (GraphicsPath ring = UiPaint.RoundedRect(RectangleF.Inflate(track, 2.5f * scale, 2.5f * scale), trackHeight / 2f + 2.5f * scale))
-                using (Pen pen = new Pen(palette.Accent, 1.5f * scale)) graphics.DrawPath(pen, ring);
+            {
+                float outset = (float)Math.Round(3f * scale);
+                UiPaint.FillRing(graphics, RectangleF.Inflate(track, outset, outset), trackHeight / 2f + outset, Math.Max(1f, (float)Math.Round(1.5f * scale)), palette.Accent);
+            }
         }
     }
 
@@ -839,14 +873,8 @@ namespace Bubblecast
         {
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath path = UiPaint.RoundedRect(UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale))
-            using (SolidBrush fill = new SolidBrush(_palette.PanelSoft))
-            using (Pen pen = new Pen(_palette.Border))
-            {
-                e.Graphics.FillPath(fill, path);
-                e.Graphics.DrawPath(pen, path);
-            }
+            UiPaint.Smooth(e.Graphics);
+            UiPaint.FillBordered(e.Graphics, UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale, _palette.PanelSoft, _palette.Border);
         }
 
         private void MoveSelection(int from, int delta)
@@ -930,20 +958,14 @@ namespace Bubblecast
                 Graphics graphics = pevent.Graphics;
                 UiPaint.FillOuter(graphics, this);
                 RelayPalette palette = _palette ?? RelayPalette.Light();
-                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                UiPaint.Smooth(graphics);
                 RectangleF bounds = UiPaint.StrokeBounds(this);
                 float radius = UiRadius.Control * UiPaint.Scale;
-                if (_selected || _hover)
-                {
-                    Color fill = _selected ? palette.Panel : palette.PanelRaised;
-                    using (GraphicsPath path = UiPaint.RoundedRect(bounds, radius))
-                    using (SolidBrush brush = new SolidBrush(_selected && !palette.IsHighContrast ? palette.AccentSoft : fill))
-                    {
-                        graphics.FillPath(brush, path);
-                        if (_selected)
-                            using (Pen pen = new Pen(palette.IsHighContrast ? palette.Accent : UiPaint.Blend(palette.Accent, palette.AccentSoft, 0.55f))) graphics.DrawPath(pen, path);
-                    }
-                }
+                // Selected: an accent tint with no border of its own, so it never doubles the track's hairline.
+                if (_selected)
+                    UiPaint.FillBordered(graphics, bounds, radius, palette.IsHighContrast ? palette.Panel : palette.AccentSoft, palette.IsHighContrast ? palette.Accent : Color.Empty);
+                else if (_hover)
+                    UiPaint.FillShape(graphics, bounds, radius, palette.PanelRaised);
                 if (Focused && ShowFocusCues) UiPaint.DrawFocusRing(graphics, bounds, radius, palette);
                 Color text = _selected ? (palette.IsHighContrast ? palette.Foreground : palette.Accent) : _hover ? palette.Foreground : palette.MutedForeground;
                 TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, text,
@@ -990,18 +1012,12 @@ namespace Bubblecast
         {
             UiPaint.FillOuter(e.Graphics, this);
             RelayPalette palette = _palette ?? RelayPalette.Light();
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            UiPaint.Smooth(e.Graphics);
             RectangleF bounds = UiPaint.StrokeBounds(this);
-            using (GraphicsPath path = UiPaint.RoundedRect(bounds, bounds.Height / 2f))
-            using (SolidBrush fill = new SolidBrush(palette.ToneSoft(_tone)))
-            using (Pen border = new Pen(palette.ToneBorder(_tone)))
-            {
-                e.Graphics.FillPath(fill, path);
-                e.Graphics.DrawPath(border, path);
-            }
-            float dot = UiSpace.S8 * UiPaint.Scale;
+            UiPaint.FillBordered(e.Graphics, bounds, bounds.Height / 2f, palette.ToneSoft(_tone), palette.ToneBorder(_tone));
+            float dot = (float)Math.Round(UiSpace.S8 * UiPaint.Scale);
             using (SolidBrush dotBrush = new SolidBrush(palette.ToneForeground(_tone)))
-                e.Graphics.FillEllipse(dotBrush, UiPaint.Px(UiSpace.S12), (Height - dot) / 2f, dot, dot);
+                e.Graphics.FillEllipse(dotBrush, UiPaint.Px(UiSpace.S12), (float)Math.Floor((Height - dot) / 2f), dot, dot);
             int textLeft = UiPaint.Px(UiSpace.S12 + UiSpace.S8 + UiSpace.S8);
             Rectangle textBounds = new Rectangle(textLeft, 0, Math.Max(1, Width - textLeft - UiPaint.Px(UiSpace.S12)), Height);
             TextRenderer.DrawText(e.Graphics, Text, Font, textBounds,
@@ -1051,8 +1067,8 @@ namespace Bubblecast
         {
             base.OnPaint(e);
             RelayPalette palette = _palette ?? RelayPalette.Light();
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            float dot = UiSpace.S8 * UiPaint.Scale;
+            UiPaint.Smooth(e.Graphics);
+            float dot = (float)Math.Round(UiSpace.S8 * UiPaint.Scale);
             using (SolidBrush brush = new SolidBrush(palette.ToneForeground(_tone)))
                 e.Graphics.FillEllipse(brush, 0, (Height - dot) / 2f, dot, dot);
         }
@@ -1120,13 +1136,10 @@ namespace Bubblecast
             Graphics graphics = pevent.Graphics;
             UiPaint.FillOuter(graphics, this);
             RelayPalette palette = _palette ?? RelayPalette.Light();
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            UiPaint.Smooth(graphics);
             RectangleF bounds = UiPaint.StrokeBounds(this);
             float radius = UiRadius.Control * UiPaint.Scale;
-            if (_hover)
-                using (GraphicsPath path = UiPaint.RoundedRect(bounds, radius))
-                using (SolidBrush brush = new SolidBrush(palette.PanelSoft))
-                    graphics.FillPath(brush, path);
+            if (_hover) UiPaint.FillShape(graphics, bounds, radius, palette.PanelSoft);
             if (Focused && ShowFocusCues)
                 UiPaint.DrawFocusRing(graphics, bounds, radius, palette);
 
@@ -1234,8 +1247,8 @@ namespace Bubblecast
         {
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            RectangleF track = new RectangleF(0f, 0f, Width - 1f, Height - 1f);
+            UiPaint.Smooth(e.Graphics);
+            RectangleF track = new RectangleF(0f, 0f, Width, Height);
             using (GraphicsPath path = UiPaint.RoundedRect(track, track.Height / 2f))
             using (SolidBrush brush = new SolidBrush(_palette.PanelSoft))
                 e.Graphics.FillPath(brush, path);
@@ -1351,6 +1364,15 @@ namespace Bubblecast
                 int left = (ClientSize.Width - width) / 2;
                 int height = _content.GetPreferredSize(new Size(width, 0)).Height;
                 _content.SetBounds(left, -_offset, width, height);
+                // The preferred-size estimate can run tall; trim to where the laid-out rows actually end.
+                int used = 0;
+                foreach (Control child in _content.Controls)
+                    if (child.Visible) used = Math.Max(used, child.Bottom + child.Margin.Bottom);
+                if (used > 0)
+                {
+                    height = used + _content.Padding.Bottom;
+                    _content.Height = height;
+                }
                 int barWidth = UiPaint.Px(UiSpace.S12);
                 _bar.SetBounds(ClientSize.Width - barWidth - UiPaint.Px(UiSpace.S4), 0, barWidth, ClientSize.Height);
                 _bar.Visible = height > ClientSize.Height;
@@ -1495,7 +1517,7 @@ namespace Bubblecast
         {
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            UiPaint.Smooth(e.Graphics);
             RectangleF thumb = Thumb();
             Color color = _hover || _dragStart >= 0 ? _palette.MutedForeground : _palette.ControlBorder;
             using (GraphicsPath path = UiPaint.RoundedRect(thumb, thumb.Width / 2f))
@@ -1588,13 +1610,11 @@ namespace Bubblecast
             {
                 if (_palette == null) return;
                 Graphics graphics = e.Graphics;
-                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                UiPaint.Smooth(graphics);
                 Color fill = _palette.PanelRaised;
                 Color border = _tone == StatusTone.Neutral || _tone == StatusTone.Success ? _palette.ControlBorder : _palette.ToneBorder(_tone);
                 graphics.Clear(fill);
-                using (GraphicsPath path = UiPaint.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), UiRadius.Card * UiPaint.Scale - 0.5f))
-                using (Pen pen = new Pen(border))
-                    graphics.DrawPath(pen, path);
+                UiPaint.FillRing(graphics, new RectangleF(0f, 0f, Width, Height), UiRadius.Card * UiPaint.Scale, Math.Max(1f, (float)Math.Floor(UiPaint.Scale)), border);
                 // Tone icon: a filled circle with a check, an exclamation mark, or an "i".
                 float icon = UiSize.Icon * UiPaint.Scale;
                 float left = UiSpace.S16 * UiPaint.Scale;

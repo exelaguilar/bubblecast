@@ -209,7 +209,7 @@ namespace Bubblecast
             UiLayout.AddRow(notifyCard, UiLayout.ActionRow("Alert me when the Mac goes quiet", "One notice if the Mac stops checking in for 5 minutes, and one when it's back.", macQuietAlert, fonts));
 
             // ── Advanced: infrequent maintenance and diagnostics, collapsed by default ──
-            CardPanel advancedCard = new CardPanel { Padding = new Padding(UiSpace.S8), Margin = Padding.Empty };
+            CardPanel advancedCard = new CardPanel { Padding = new Padding(UiSpace.S8), Margin = new Padding(0, 0, 0, UiSpace.S16) };
             DisclosureButton advancedToggle = new DisclosureButton("Advanced", "Appearance, discovery, Remote Desktop override, listen address, allowlist, token rotation, and diagnostics", fonts.BodyStrong, fonts.Secondary);
             TableLayoutPanel advancedBody = UiLayout.NewStack();
             advancedBody.Padding = new Padding(UiSpace.S12, 0, UiSpace.S12, UiSpace.S4);

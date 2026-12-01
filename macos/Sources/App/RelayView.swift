@@ -103,7 +103,8 @@ struct RelayView: View {
         HStack(spacing: Space.s8) {
             Button("Quit") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
-                .buttonStyle(RelayButtonStyle(kind: .secondary, size: .standard))
+                .buttonStyle(RelayButtonStyle(kind: .destructive, size: .standard))
+                .help("Quit Bubblecast. Alerts stop until it runs again.")
 
             Spacer(minLength: Space.s4)
 
@@ -714,6 +715,8 @@ private struct RelayButtonStyle: ButtonStyle {
     enum Kind {
         case primary
         case secondary
+        /// Red outline and text, for actions that stop or remove something.
+        case destructive
     }
 
     enum Size {
@@ -744,14 +747,14 @@ private struct RelayButtonBody: View {
             .padding(.horizontal, size == .standard ? Space.s16 : Space.s12)
             .frame(minWidth: size == .standard ? 80 : 64)
             .frame(height: size == .standard ? ControlHeight.standard : ControlHeight.compact)
-            .foregroundStyle(kind == .primary ? RelayTheme.accentInk : RelayTheme.foreground)
+            .foregroundStyle(foreground)
             .background(
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .fill(background)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                    .strokeBorder(kind == .secondary ? RelayTheme.controlBorder : Color.clear, lineWidth: 1)
+                    .strokeBorder(border, lineWidth: 1)
             )
             // Keyboard focus (Full Keyboard Access): a 2 px ring inside the button's own bounds.
             .overlay(
@@ -768,6 +771,23 @@ private struct RelayButtonBody: View {
         switch kind {
         case .primary: return RelayTheme.accent.opacity(isHovering ? 0.88 : 1)
         case .secondary: return isHovering ? RelayTheme.panelSoft : RelayTheme.panel
+        case .destructive: return isHovering ? RelayTheme.destructive.opacity(0.12) : RelayTheme.panel
+        }
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .primary: return RelayTheme.accentInk
+        case .secondary: return RelayTheme.foreground
+        case .destructive: return RelayTheme.destructive
+        }
+    }
+
+    private var border: Color {
+        switch kind {
+        case .primary: return Color.clear
+        case .secondary: return RelayTheme.controlBorder
+        case .destructive: return RelayTheme.destructive.opacity(0.7)
         }
     }
 }
