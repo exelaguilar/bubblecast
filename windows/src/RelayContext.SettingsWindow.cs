@@ -370,7 +370,7 @@ namespace Bubblecast
             _statusLabel = status;
             Label unsaved = UiLayout.MakeText("Unsaved changes", UiRole.Muted, fonts.Secondary, Padding.Empty);
             unsaved.Visible = false;
-            RelayButton save = new RelayButton("Save settings", ButtonKind.Primary) { AccessibleName = "Save notification and advanced settings" };
+            RelayButton save = new RelayButton("Save settings", ButtonKind.Primary) { Glyph = ButtonGlyph.Check, AccessibleName = "Save notification and advanced settings" };
             Action<FieldHost, TextBox, string> rejectField = delegate(FieldHost host, TextBox box, string message)
             {
                 host.SetError(true);

@@ -654,6 +654,9 @@ namespace Bubblecast
 
     internal enum ButtonKind { Primary, Secondary, Destructive }
 
+    /// <summary>A 16 px line icon drawn before a button's text, in the text color.</summary>
+    internal enum ButtonGlyph { None, Check, Download }
+
     /// <summary>
     /// A button at one of the two control heights. Standard (34 px) for page actions and buttons beside a
     /// field; compact (28 px) inside settings rows. Same-role buttons share a minimum width so a group lines up.
@@ -662,6 +665,7 @@ namespace Bubblecast
     {
         private readonly ButtonKind _kind;
         private readonly bool _compact;
+        private ButtonGlyph _glyph;
         private RelayPalette _palette;
         private bool _hover;
         private bool _pressed;
@@ -682,9 +686,18 @@ namespace Bubblecast
             Margin = Padding.Empty;
         }
 
+        public ButtonGlyph Glyph
+        {
+            get { return _glyph; }
+            set { _glyph = value; if (Parent != null) Parent.PerformLayout(); Invalidate(); }
+        }
+
+        private int GlyphSpace { get { return _glyph == ButtonGlyph.None ? 0 : UiPaint.Px(UiSize.Icon + UiSpace.S8); } }
+
         public override Size GetPreferredSize(Size proposedSize)
         {
             Size text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            text.Width += GlyphSpace;
             int padding = UiPaint.Px(_compact ? UiSpace.S12 : UiSpace.S16) * 2;
             int minimum = UiPaint.Px(_compact ? 64 : 80);
             return new Size(Math.Max(minimum, text.Width + padding), UiPaint.Px(_compact ? UiSize.Compact : UiSize.Control));
@@ -700,7 +713,7 @@ namespace Bubblecast
         {
             _palette = palette;
             BackColor = inherited;
-            ForeColor = _kind == ButtonKind.Primary ? palette.AccentInk : _kind == ButtonKind.Destructive ? palette.DestructiveInk : palette.Foreground;
+            ForeColor = _kind == ButtonKind.Primary ? palette.Panel : _kind == ButtonKind.Destructive ? palette.DestructiveInk : palette.Foreground;
             Invalidate();
             return inherited;
         }
@@ -726,10 +739,11 @@ namespace Bubblecast
             {
                 case ButtonKind.Primary:
                 case ButtonKind.Destructive:
-                    Color solid = _kind == ButtonKind.Primary ? palette.Accent : palette.Destructive;
-                    Color shade = palette.IsDark ? Color.Black : Color.White;
-                    fill = _pressed ? UiPaint.Blend(solid, shade, 0.22f) : _hover ? UiPaint.Blend(solid, shade, 0.12f) : solid;
-                    text = _kind == ButtonKind.Primary ? palette.AccentInk : palette.DestructiveInk;
+                    // Primary is neutral: the text color as the fill (near-white in dark, near-black in light),
+                    // with the panel color for its label. Teal stays for focus, switches and selection.
+                    Color solid = _kind == ButtonKind.Primary ? (palette.IsHighContrast ? palette.Accent : palette.Foreground) : palette.Destructive;
+                    fill = _pressed ? UiPaint.Blend(solid, palette.Panel, 0.22f) : _hover ? UiPaint.Blend(solid, palette.Panel, 0.12f) : solid;
+                    text = _kind == ButtonKind.Primary ? (palette.IsHighContrast ? palette.AccentInk : palette.Panel) : palette.DestructiveInk;
                     if (palette.IsHighContrast) border = palette.Border;
                     break;
                 default:
@@ -759,8 +773,34 @@ namespace Bubblecast
                     UiPaint.FillRing(graphics, RectangleF.Inflate(bounds, -inset, -inset), radius - inset, Math.Max(1f, (float)Math.Round(1.5f * UiPaint.Scale)), text);
                 }
             }
-            TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, text,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (_glyph == ButtonGlyph.None)
+            {
+                TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                return;
+            }
+            // Icon and text centered together as one group.
+            TextFormatFlags flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            int textWidth = TextRenderer.MeasureText(graphics, Text, Font, Size.Empty, flags).Width;
+            int left = Math.Max(0, (Width - textWidth - GlyphSpace) / 2);
+            DrawGlyph(graphics, new RectangleF(left, (Height - UiSize.Icon * UiPaint.Scale) / 2f, UiSize.Icon * UiPaint.Scale, UiSize.Icon * UiPaint.Scale), text);
+            TextRenderer.DrawText(graphics, Text, Font, new Rectangle(left + GlyphSpace, 0, Width - left - GlyphSpace, Height), text, flags);
+        }
+
+        private void DrawGlyph(Graphics graphics, RectangleF box, Color color)
+        {
+            float s = box.Width / 16f;
+            using (Pen pen = new Pen(color, Math.Max(1.5f, 1.75f * UiPaint.Scale)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                if (_glyph == ButtonGlyph.Check)
+                    graphics.DrawLines(pen, new[] { new PointF(box.X + 3f * s, box.Y + 8.5f * s), new PointF(box.X + 6.5f * s, box.Y + 12f * s), new PointF(box.X + 13f * s, box.Y + 4.5f * s) });
+                else if (_glyph == ButtonGlyph.Download)
+                {
+                    graphics.DrawLine(pen, box.X + 8f * s, box.Y + 2.5f * s, box.X + 8f * s, box.Y + 10f * s);
+                    graphics.DrawLines(pen, new[] { new PointF(box.X + 4.5f * s, box.Y + 6.5f * s), new PointF(box.X + 8f * s, box.Y + 10f * s), new PointF(box.X + 11.5f * s, box.Y + 6.5f * s) });
+                    graphics.DrawLine(pen, box.X + 3f * s, box.Y + 13.5f * s, box.X + 13f * s, box.Y + 13.5f * s);
+                }
+            }
         }
     }
 
@@ -854,7 +894,7 @@ namespace Bubblecast
             for (int index = 0; index < labels.Length; index++)
             {
                 ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-                SegmentButton segment = new SegmentButton(this, index) { Text = labels[index], Font = font, Margin = Padding.Empty };
+                SegmentButton segment = new SegmentButton(this, index) { Text = labels[index], Font = font, Margin = new Padding(index == 0 ? 0 : UiSpace.S4, 0, 0, 0) };
                 segment.Selected = index == 0;
                 _segments.Add(segment);
                 Controls.Add(segment, index, 0);
@@ -876,9 +916,9 @@ namespace Bubblecast
         public Color ApplyPalette(RelayPalette palette, Color inherited)
         {
             _palette = palette;
-            BackColor = palette.PanelRaised;
+            BackColor = palette.Panel;
             Invalidate();
-            return palette.PanelRaised;
+            return palette.Panel;
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -886,7 +926,7 @@ namespace Bubblecast
             UiPaint.FillOuter(e.Graphics, this);
             if (_palette == null) return;
             UiPaint.Smooth(e.Graphics);
-            UiPaint.FillBordered(e.Graphics, UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale, _palette.PanelRaised, _palette.Border);
+            UiPaint.FillBordered(e.Graphics, UiPaint.StrokeBounds(this), UiRadius.Card * UiPaint.Scale, _palette.Panel, _palette.Border);
         }
 
         private void MoveSelection(int from, int delta)
@@ -903,6 +943,14 @@ namespace Bubblecast
             private RelayPalette _palette;
             private bool _selected;
             private bool _hover;
+            private Font _strongFont;
+
+            /// <summary>The selected label is semibold; sizing uses the wider of the two so selecting never shifts the layout.</summary>
+            private Font StrongFont { get { return _strongFont ?? (_strongFont = new Font(UiType.StrongFamily, Font.Size, Font.Style, Font.Unit)); } }
+
+            protected override void OnFontChanged(EventArgs e) { if (_strongFont != null) { _strongFont.Dispose(); _strongFont = null; } base.OnFontChanged(e); }
+
+            protected override void Dispose(bool disposing) { if (disposing && _strongFont != null) _strongFont.Dispose(); base.Dispose(disposing); }
 
             public SegmentButton(SegmentedControl owner, int index)
             {
@@ -930,9 +978,10 @@ namespace Bubblecast
 
             public override Size GetPreferredSize(Size proposedSize)
             {
-                Size text = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+                int textWidth = Math.Max(TextRenderer.MeasureText(Text, Font, Size.Empty, flags).Width, TextRenderer.MeasureText(Text, StrongFont, Size.Empty, flags).Width);
                 // The track adds 4 px on each side, so the whole control is the standard 34 px.
-                return new Size(Math.Max(UiPaint.Px(64), text.Width + UiPaint.Px(UiSpace.S16) * 2), UiPaint.Px(UiSize.Control - UiSpace.S8));
+                return new Size(Math.Max(UiPaint.Px(64), textWidth + UiPaint.Px(UiSpace.S16) * 2), UiPaint.Px(UiSize.Control - UiSpace.S8));
             }
 
             public Color ApplyPalette(RelayPalette palette, Color inherited)
@@ -973,14 +1022,15 @@ namespace Bubblecast
                 UiPaint.Smooth(graphics);
                 RectangleF bounds = UiPaint.StrokeBounds(this);
                 float radius = UiRadius.Control * UiPaint.Scale;
-                // Selected: an accent tint with no border of its own, so it never doubles the track's hairline.
+                // Selected: a neutral fill (panel-soft) with no border of its own; hover: a lighter step (panel-raised).
+                // Segments sit 4 px apart, so a hovered segment never touches the selected one.
                 if (_selected)
-                    UiPaint.FillBordered(graphics, bounds, radius, palette.IsHighContrast ? palette.Panel : palette.AccentSoft, palette.IsHighContrast ? palette.Accent : Color.Empty);
+                    UiPaint.FillBordered(graphics, bounds, radius, palette.IsHighContrast ? palette.Panel : palette.PanelSoft, palette.IsHighContrast ? palette.Accent : Color.Empty);
                 else if (_hover)
-                    UiPaint.FillShape(graphics, bounds, radius, palette.PanelSoft);
+                    UiPaint.FillShape(graphics, bounds, radius, palette.PanelRaised);
                 if (Focused && ShowFocusCues) UiPaint.DrawFocusRing(graphics, bounds, radius, palette);
-                Color text = _selected ? (palette.IsHighContrast ? palette.Foreground : palette.Accent) : _hover ? palette.Foreground : palette.MutedForeground;
-                TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, text,
+                Color text = _selected || _hover ? palette.Foreground : palette.MutedForeground;
+                TextRenderer.DrawText(graphics, Text, _selected ? StrongFont : Font, ClientRectangle, text,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             }
         }

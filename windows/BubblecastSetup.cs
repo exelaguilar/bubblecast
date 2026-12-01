@@ -361,7 +361,7 @@ internal static class BubblecastSetup
             UiLayout.AddRow(status, _progressLabel);
             UiLayout.AddRow(status, _progress);
             _cancelButton = new RelayButton("Cancel", ButtonKind.Secondary);
-            _installButton = new RelayButton("Install", ButtonKind.Primary);
+            _installButton = new RelayButton("Install", ButtonKind.Primary) { Glyph = ButtonGlyph.Download };
             _footer = UiLayout.Footer(status, _cancelButton, _installButton);
 
             Controls.Add(scroll);

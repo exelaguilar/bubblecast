@@ -125,7 +125,10 @@ struct RelayView: View {
                 .buttonStyle(RelayButtonStyle(kind: .secondary, size: .standard))
                 .help("Saves settings, then asks Windows to show a test notification")
 
-            Button("Save") { model.saveSettings() }
+            Button { model.saveSettings() } label: {
+                Label("Save", systemImage: "checkmark")
+                    .labelStyle(.titleAndIcon)
+            }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(RelayButtonStyle(kind: .primary, size: .standard))
                 .accessibilityLabel("Save settings")
@@ -760,7 +763,7 @@ private struct RelayButtonBody: View {
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .inset(by: kind == .primary ? 2 : 0)
-                    .strokeBorder(kind == .primary ? RelayTheme.accentInk : RelayTheme.accent, lineWidth: isFocused ? 2 : 0)
+                    .strokeBorder(kind == .primary ? RelayTheme.panel : RelayTheme.accent, lineWidth: isFocused ? 2 : 0)
             )
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
             .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
@@ -769,7 +772,7 @@ private struct RelayButtonBody: View {
 
     private var background: Color {
         switch kind {
-        case .primary: return RelayTheme.accent.opacity(isHovering ? 0.88 : 1)
+        case .primary: return RelayTheme.foreground.opacity(isHovering ? 0.88 : 1)
         case .secondary: return isHovering ? RelayTheme.panelRaised : RelayTheme.panel
         case .destructive: return isHovering ? RelayTheme.destructive.opacity(0.12) : RelayTheme.panel
         }
@@ -777,7 +780,7 @@ private struct RelayButtonBody: View {
 
     private var foreground: Color {
         switch kind {
-        case .primary: return RelayTheme.accentInk
+        case .primary: return RelayTheme.panel
         case .secondary: return RelayTheme.foreground
         case .destructive: return RelayTheme.destructive
         }
